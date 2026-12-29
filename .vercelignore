@@ -1,0 +1,5 @@
+# Keep the deploy to what the site loads: index.html, css/, js/, assets/textures/ and assets/thumbs/.
+# Everything below is for GitHub or local tools, and is never fetched by the site.
+assets/views/
+*.md
+tools/

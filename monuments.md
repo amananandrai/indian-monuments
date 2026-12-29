@@ -26,7 +26,7 @@ studio views from `tools/shoot-views.mjs`; the site adds shadows, photo textures
 
 ### Lepakshi Temple
 
-Lepakshi, Sri Sathya Sai, Andhra Pradesh · 1530s · Vijayanagara · Granite · [view in 3D](https://monuments-of-india-nu.vercel.app/#lepakshi-temple)
+Lepakshi, Sri Sathya Sai, Andhra Pradesh · 1530s · Vijayanagara · Granite · [view in 3D](https://indian-monuments-delta.vercel.app/#lepakshi-temple)
 
 ![Lepakshi Temple](assets/views/lepakshi-temple.png)
 
@@ -34,7 +34,7 @@ Lepakshi, Sri Sathya Sai, Andhra Pradesh · 1530s · Vijayanagara · Granite · 
 
 ### Red Fort
 
-Old Delhi · 1639–1648 · Mughal · Red sandstone · [view in 3D](https://monuments-of-india-nu.vercel.app/#red-fort)
+Old Delhi · 1639–1648 · Mughal · Red sandstone · [view in 3D](https://indian-monuments-delta.vercel.app/#red-fort)
 
 ![Red Fort](assets/views/red-fort.png)
 
@@ -42,13 +42,13 @@ Old Delhi · 1639–1648 · Mughal · Red sandstone · [view in 3D](https://monu
 
 ### Dwarkadhish Temple
 
-Dwarka, Gujarat · 15th–16th c. · Maru-Gurjara · Limestone · [view in 3D](https://monuments-of-india-nu.vercel.app/#dwarkadhish-temple)
+Dwarka, Gujarat · 15th–16th c. · Maru-Gurjara · Limestone · [view in 3D](https://indian-monuments-delta.vercel.app/#dwarkadhish-temple)
 
 ![Dwarkadhish Temple](assets/views/dwarkadhish-temple.png)
 
 ### Nageshwar Temple
 
-Dwarka, Gujarat · Rebuilt 1990s · Nagara · Pink stone · [view in 3D](https://monuments-of-india-nu.vercel.app/#nageshwar-temple)
+Dwarka, Gujarat · Rebuilt 1990s · Nagara · Pink stone · [view in 3D](https://indian-monuments-delta.vercel.app/#nageshwar-temple)
 
 ![Nageshwar Temple](assets/views/nageshwar-temple.png)
 
@@ -56,19 +56,19 @@ Dwarka, Gujarat · Rebuilt 1990s · Nagara · Pink stone · [view in 3D](https:/
 
 ### Pattadakal Temples
 
-Pattadakal, Bagalkot, Karnataka · 7th–8th centuries · Dravidian and Nagara (Chalukya) · Sandstone · [view in 3D](https://monuments-of-india-nu.vercel.app/#pattadakal-temples)
+Pattadakal, Bagalkot, Karnataka · 7th–8th centuries · Dravidian and Nagara (Chalukya) · Sandstone · [view in 3D](https://indian-monuments-delta.vercel.app/#pattadakal-temples)
 
 ![Pattadakal Temples](assets/views/pattadakal-temples.png)
 
 ### Virupaksha Temple, Hampi
 
-Hampi, Karnataka · 7th c.; enlarged 15th–16th c. · Dravidian (Vijayanagara) · Granite, brick and stucco · [view in 3D](https://monuments-of-india-nu.vercel.app/#virupaksha-temple-hampi)
+Hampi, Karnataka · 7th c.; enlarged 15th–16th c. · Dravidian (Vijayanagara) · Granite, brick and stucco · [view in 3D](https://indian-monuments-delta.vercel.app/#virupaksha-temple-hampi)
 
 ![Virupaksha Temple, Hampi](assets/views/virupaksha-temple-hampi.png)
 
 ### Vittala Temple, Hampi
 
-Hampi, Karnataka · 15th–16th c. · Vijayanagara · Granite · [view in 3D](https://monuments-of-india-nu.vercel.app/#vittala-temple-hampi)
+Hampi, Karnataka · 15th–16th c. · Vijayanagara · Granite · [view in 3D](https://indian-monuments-delta.vercel.app/#vittala-temple-hampi)
 
 ![Vittala Temple, Hampi](assets/views/vittala-temple-hampi.png)
 
@@ -76,19 +76,19 @@ Hampi, Karnataka · 15th–16th c. · Vijayanagara · Granite · [view in 3D](ht
 
 ### Bhimashankar Temple
 
-Sahyadri hills, Maharashtra · 13th–18th c. · Nagara · Black basalt · [view in 3D](https://monuments-of-india-nu.vercel.app/#bhimashankar-temple)
+Sahyadri hills, Maharashtra · 13th–18th c. · Nagara · Black basalt · [view in 3D](https://indian-monuments-delta.vercel.app/#bhimashankar-temple)
 
 ![Bhimashankar Temple](assets/views/bhimashankar-temple.png)
 
 ### Mumbai Airport Terminal 2
 
-Sahar, Mumbai · 2007–2014 · Contemporary · Steel, glass and concrete · [view in 3D](https://monuments-of-india-nu.vercel.app/#mumbai-airport-t2)
+Sahar, Mumbai · 2007–2014 · Contemporary · Steel, glass and concrete · [view in 3D](https://indian-monuments-delta.vercel.app/#mumbai-airport-t2)
 
 ![Mumbai Airport Terminal 2](assets/views/mumbai-airport-t2.png)
 
 ### Trimbakeshwar Temple
 
-Trimbak, Nashik · 1755–1786 · Nagara · Black basalt · [view in 3D](https://monuments-of-india-nu.vercel.app/#trimbakeshwar-temple)
+Trimbak, Nashik · 1755–1786 · Nagara · Black basalt · [view in 3D](https://indian-monuments-delta.vercel.app/#trimbakeshwar-temple)
 
 ![Trimbakeshwar Temple](assets/views/trimbakeshwar-temple.png)
 
@@ -96,13 +96,13 @@ Trimbak, Nashik · 1755–1786 · Nagara · Black basalt · [view in 3D](https:/
 
 ### Konark Sun Temple
 
-Konark, Odisha · c. 1250 CE · Kalinga · Khondalite stone · [view in 3D](https://monuments-of-india-nu.vercel.app/#konark-sun-temple)
+Konark, Odisha · c. 1250 CE · Kalinga · Khondalite stone · [view in 3D](https://indian-monuments-delta.vercel.app/#konark-sun-temple)
 
 ![Konark Sun Temple](assets/views/konark-sun-temple.png)
 
 ### Lingaraja Temple
 
-Bhubaneswar, Odisha · 11th century · Kalinga · Sandstone and laterite · [view in 3D](https://monuments-of-india-nu.vercel.app/#lingaraja-temple)
+Bhubaneswar, Odisha · 11th century · Kalinga · Sandstone and laterite · [view in 3D](https://indian-monuments-delta.vercel.app/#lingaraja-temple)
 
 ![Lingaraja Temple](assets/views/lingaraja-temple.png)
 
@@ -110,13 +110,13 @@ Bhubaneswar, Odisha · 11th century · Kalinga · Sandstone and laterite · [vie
 
 ### Chittorgarh Fort
 
-Chittorgarh, Rajasthan · 7th–16th c. · Rajput · Stone · [view in 3D](https://monuments-of-india-nu.vercel.app/#chittorgarh-fort)
+Chittorgarh, Rajasthan · 7th–16th c. · Rajput · Stone · [view in 3D](https://indian-monuments-delta.vercel.app/#chittorgarh-fort)
 
 ![Chittorgarh Fort](assets/views/chittorgarh-fort.png)
 
 ### Kumbhalgarh Fort
 
-Rajsamand, Rajasthan · 15th century · Rajput · Stone and lime · [view in 3D](https://monuments-of-india-nu.vercel.app/#kumbhalgarh-fort)
+Rajsamand, Rajasthan · 15th century · Rajput · Stone and lime · [view in 3D](https://indian-monuments-delta.vercel.app/#kumbhalgarh-fort)
 
 ![Kumbhalgarh Fort](assets/views/kumbhalgarh-fort.png)
 
@@ -124,13 +124,13 @@ Rajsamand, Rajasthan · 15th century · Rajput · Stone and lime · [view in 3D]
 
 ### Adiyogi Shiva Statue
 
-Isha Yoga Centre, Coimbatore, Tamil Nadu · 2017 · Monumental statue · Steel · [view in 3D](https://monuments-of-india-nu.vercel.app/#adiyogi)
+Isha Yoga Centre, Coimbatore, Tamil Nadu · 2017 · Monumental statue · Steel · [view in 3D](https://indian-monuments-delta.vercel.app/#adiyogi)
 
 ![Adiyogi Shiva Statue](assets/views/adiyogi.png)
 
 ### Meenakshi Temple
 
-Madurai, Tamil Nadu · 16th–17th c. · Dravidian (Nayak) · Granite and painted stucco · [view in 3D](https://monuments-of-india-nu.vercel.app/#meenakshi-temple)
+Madurai, Tamil Nadu · 16th–17th c. · Dravidian (Nayak) · Granite and painted stucco · [view in 3D](https://indian-monuments-delta.vercel.app/#meenakshi-temple)
 
 ![Meenakshi Temple](assets/views/meenakshi-temple.png)
 
@@ -138,19 +138,19 @@ Madurai, Tamil Nadu · 16th–17th c. · Dravidian (Nayak) · Granite and painte
 
 ### Kashi Vishwanath Temple
 
-Varanasi, Uttar Pradesh · 1780 · Nagara · Stone with gold plating · [view in 3D](https://monuments-of-india-nu.vercel.app/#kashi-vishwanath-temple)
+Varanasi, Uttar Pradesh · 1780 · Nagara · Stone with gold plating · [view in 3D](https://indian-monuments-delta.vercel.app/#kashi-vishwanath-temple)
 
 ![Kashi Vishwanath Temple](assets/views/kashi-vishwanath-temple.png)
 
 ### La Martinière College
 
-Lucknow, Uttar Pradesh · c. 1795–1802 · Colonial Baroque, mixed with Nawabi · Brick and stucco · [view in 3D](https://monuments-of-india-nu.vercel.app/#la-martiniere-lucknow)
+Lucknow, Uttar Pradesh · c. 1795–1802 · Colonial Baroque, mixed with Nawabi · Brick and stucco · [view in 3D](https://indian-monuments-delta.vercel.app/#la-martiniere-lucknow)
 
 ![La Martinière College](assets/views/la-martiniere-lucknow.png)
 
 ### Taj Mahal
 
-Agra, Uttar Pradesh · 1632–1653 · Mughal · White Makrana marble · [view in 3D](https://monuments-of-india-nu.vercel.app/#taj-mahal)
+Agra, Uttar Pradesh · 1632–1653 · Mughal · White Makrana marble · [view in 3D](https://indian-monuments-delta.vercel.app/#taj-mahal)
 
 ![Taj Mahal](assets/views/taj-mahal.png)
 
@@ -158,6 +158,6 @@ Agra, Uttar Pradesh · 1632–1653 · Mughal · White Makrana marble · [view in
 
 ### Victoria Memorial
 
-Maidan, Kolkata · 1906–1921 · Indo-Saracenic · White Makrana marble · [view in 3D](https://monuments-of-india-nu.vercel.app/#victoria-memorial)
+Maidan, Kolkata · 1906–1921 · Indo-Saracenic · White Makrana marble · [view in 3D](https://indian-monuments-delta.vercel.app/#victoria-memorial)
 
 ![Victoria Memorial](assets/views/victoria-memorial.png)

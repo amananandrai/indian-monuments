@@ -10,7 +10,7 @@ import { MONUMENTS } from '../js/data.js';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outPath = path.join(root, 'monuments.md');
 const views = path.join(root, 'assets/views');
-const site = 'https://monuments-of-india-nu.vercel.app';
+const site = 'https://indian-monuments-delta.vercel.app';
 
 // The catalogue's order. A state added later is appended, alphabetically, after these.
 const STATE_ORDER = [

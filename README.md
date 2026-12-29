@@ -1,5 +1,7 @@
 # Monuments of India: a selection of twenty
 
+**Live site: https://indian-monuments-delta.vercel.app**
+
 Twenty landmarks from [Monuments of India](https://github.com/amananandrai/monuments-of-india), a set of 250 Indian monuments built in interactive
 3D with [three.js](https://threejs.org/): the ten most finely modelled, and the ten with the most
 labelled parts among the rest. Every model is made in code: there are no model files or scans to
@@ -15,16 +17,16 @@ A picture and the facts for each: **[States and monuments](monuments.md)**.
 
 | # | Monument | State | Triangles in the building | Labelled parts |
 | ---: | --- | --- | ---: | ---: |
-| 1 | [Meenakshi Temple](https://monuments-of-india-nu.vercel.app/#meenakshi-temple) | Tamil Nadu | 599,270 | 17 |
-| 2 | [Victoria Memorial](https://monuments-of-india-nu.vercel.app/#victoria-memorial) | West Bengal | 577,708 | 14 |
-| 3 | [Konark Sun Temple](https://monuments-of-india-nu.vercel.app/#konark-sun-temple) | Odisha | 551,210 | 13 |
-| 4 | [Vittala Temple, Hampi](https://monuments-of-india-nu.vercel.app/#vittala-temple-hampi) | Karnataka | 492,946 | 16 |
-| 5 | [Nageshwar Temple](https://monuments-of-india-nu.vercel.app/#nageshwar-temple) | Gujarat | 437,210 | 18 |
-| 6 | [Lepakshi Temple](https://monuments-of-india-nu.vercel.app/#lepakshi-temple) | Andhra Pradesh | 437,000 | 21 |
-| 7 | [Adiyogi Shiva Statue](https://monuments-of-india-nu.vercel.app/#adiyogi) | Tamil Nadu | 392,113 | 3 |
-| 8 | [La Martinière College](https://monuments-of-india-nu.vercel.app/#la-martiniere-lucknow) | Uttar Pradesh | 379,582 | 10 |
-| 9 | [Lingaraja Temple](https://monuments-of-india-nu.vercel.app/#lingaraja-temple) | Odisha | 378,789 | 17 |
-| 10 | [Mumbai Airport Terminal 2](https://monuments-of-india-nu.vercel.app/#mumbai-airport-t2) | Maharashtra | 358,178 | 5 |
+| 1 | [Meenakshi Temple](https://indian-monuments-delta.vercel.app/#meenakshi-temple) | Tamil Nadu | 599,270 | 17 |
+| 2 | [Victoria Memorial](https://indian-monuments-delta.vercel.app/#victoria-memorial) | West Bengal | 577,708 | 14 |
+| 3 | [Konark Sun Temple](https://indian-monuments-delta.vercel.app/#konark-sun-temple) | Odisha | 551,210 | 13 |
+| 4 | [Vittala Temple, Hampi](https://indian-monuments-delta.vercel.app/#vittala-temple-hampi) | Karnataka | 492,946 | 16 |
+| 5 | [Nageshwar Temple](https://indian-monuments-delta.vercel.app/#nageshwar-temple) | Gujarat | 437,210 | 18 |
+| 6 | [Lepakshi Temple](https://indian-monuments-delta.vercel.app/#lepakshi-temple) | Andhra Pradesh | 437,000 | 21 |
+| 7 | [Adiyogi Shiva Statue](https://indian-monuments-delta.vercel.app/#adiyogi) | Tamil Nadu | 392,113 | 3 |
+| 8 | [La Martinière College](https://indian-monuments-delta.vercel.app/#la-martiniere-lucknow) | Uttar Pradesh | 379,582 | 10 |
+| 9 | [Lingaraja Temple](https://indian-monuments-delta.vercel.app/#lingaraja-temple) | Odisha | 378,789 | 17 |
+| 10 | [Mumbai Airport Terminal 2](https://indian-monuments-delta.vercel.app/#mumbai-airport-t2) | Maharashtra | 358,178 | 5 |
 
 All 250 models were built at the desktop level and ranked by the triangles in the building itself,
 as `tools/check-detail.mjs` counts them: trees, terrain, water and other surroundings are left out.
@@ -33,20 +35,20 @@ as `tools/check-detail.mjs` counts them: trees, terrain, water and other surroun
 
 | # | Monument | State | Labelled parts | Pieces labelled |
 | ---: | --- | --- | ---: | ---: |
-| 1 | [Chittorgarh Fort](https://monuments-of-india-nu.vercel.app/#chittorgarh-fort) | Rajasthan | 29 | 471 |
-| 2 | [Kumbhalgarh Fort](https://monuments-of-india-nu.vercel.app/#kumbhalgarh-fort) | Rajasthan | 29 | 170 |
-| 3 | [Kashi Vishwanath Temple](https://monuments-of-india-nu.vercel.app/#kashi-vishwanath-temple) | Uttar Pradesh | 25 | 249 |
-| 4 | [Virupaksha Temple, Hampi](https://monuments-of-india-nu.vercel.app/#virupaksha-temple-hampi) | Karnataka | 23 | 218 |
-| 5 | [Trimbakeshwar Temple](https://monuments-of-india-nu.vercel.app/#trimbakeshwar-temple) | Maharashtra | 23 | 103 |
-| 6 | [Taj Mahal](https://monuments-of-india-nu.vercel.app/#taj-mahal) | Uttar Pradesh | 23 | 94 |
-| 7 | [Dwarkadhish Temple](https://monuments-of-india-nu.vercel.app/#dwarkadhish-temple) | Gujarat | 22 | 555 |
-| 8 | [Pattadakal Temples](https://monuments-of-india-nu.vercel.app/#pattadakal-temples) | Karnataka | 22 | 195 |
-| 9 | [Bhimashankar Temple](https://monuments-of-india-nu.vercel.app/#bhimashankar-temple) | Maharashtra | 22 | 64 |
-| 10 | [Red Fort](https://monuments-of-india-nu.vercel.app/#red-fort) | Delhi | 21 | 795 |
+| 1 | [Chittorgarh Fort](https://indian-monuments-delta.vercel.app/#chittorgarh-fort) | Rajasthan | 29 | 471 |
+| 2 | [Kumbhalgarh Fort](https://indian-monuments-delta.vercel.app/#kumbhalgarh-fort) | Rajasthan | 29 | 170 |
+| 3 | [Kashi Vishwanath Temple](https://indian-monuments-delta.vercel.app/#kashi-vishwanath-temple) | Uttar Pradesh | 25 | 249 |
+| 4 | [Virupaksha Temple, Hampi](https://indian-monuments-delta.vercel.app/#virupaksha-temple-hampi) | Karnataka | 23 | 218 |
+| 5 | [Trimbakeshwar Temple](https://indian-monuments-delta.vercel.app/#trimbakeshwar-temple) | Maharashtra | 23 | 103 |
+| 6 | [Taj Mahal](https://indian-monuments-delta.vercel.app/#taj-mahal) | Uttar Pradesh | 23 | 94 |
+| 7 | [Dwarkadhish Temple](https://indian-monuments-delta.vercel.app/#dwarkadhish-temple) | Gujarat | 22 | 555 |
+| 8 | [Pattadakal Temples](https://indian-monuments-delta.vercel.app/#pattadakal-temples) | Karnataka | 22 | 195 |
+| 9 | [Bhimashankar Temple](https://indian-monuments-delta.vercel.app/#bhimashankar-temple) | Maharashtra | 22 | 64 |
+| 10 | [Red Fort](https://indian-monuments-delta.vercel.app/#red-fort) | Delhi | 21 | 795 |
 
 The other 240 were ranked by the number of different components their Anatomy view names, counted by
 `tools/check-anatomy.mjs`. Ties go to the monument with more pieces labelled in all (a fort's every
-bastion counts as a piece). Links open the model on the full site.
+bastion counts as a piece). Links open the model on the live site.
 
 ## Run locally
 
@@ -73,6 +75,10 @@ tools/                      headless checks and picture tools
 
 The [guides](https://github.com/amananandrai/monuments-of-india/tree/main/docs) to the shared parts, the camera and Anatomy views, and how the
 models are drawn are in the full repository.
+
+## Deploy
+
+Hosted on Vercel as a static site. Every push to `main` deploys to production.
 
 ## Checks
 

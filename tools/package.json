@@ -1,0 +1,23 @@
+{
+  "name": "monuments-of-india-top-10-tools",
+  "private": true,
+  "type": "module",
+  "description": "Headless checks and picture tools for the models: triangle budgets, flickering faces, heights, registry, filters.",
+  "scripts": {
+    "budgets": "node check-budgets.mjs",
+    "flicker": "node check-flicker.mjs",
+    "heights": "node check-heights.mjs",
+    "filters": "node check-filters.mjs",
+    "registry": "node check-registry.mjs",
+    "check": "node check-all.mjs",
+    "views": "node shoot-views.mjs",
+    "thumbs": "node make-thumbs.mjs",
+    "gallery": "node update-gallery.mjs",
+    "detail": "node check-detail.mjs",
+    "anatomy": "node check-anatomy.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0",
+    "three": "0.160.0"
+  }
+}

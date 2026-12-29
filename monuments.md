@@ -1,6 +1,6 @@
 # States and monuments
 
-10 monuments in 8 states and union territories. Each entry gives the place, the dates, the
+20 monuments in 10 states and union territories. Each entry gives the place, the dates, the
 architectural style and the main material, as shown on the monument's plaque and used by the
 filters (all from `js/data.js`), then the home view of the model.
 
@@ -12,12 +12,14 @@ studio views from `tools/shoot-views.mjs`; the site adds shadows, photo textures
 ## Contents
 
 - [Andhra Pradesh](#andhra-pradesh) (1)
-- [Gujarat](#gujarat) (1)
-- [Karnataka](#karnataka) (1)
-- [Maharashtra](#maharashtra) (1)
+- [Delhi](#delhi) (1)
+- [Gujarat](#gujarat) (2)
+- [Karnataka](#karnataka) (3)
+- [Maharashtra](#maharashtra) (3)
 - [Odisha](#odisha) (2)
+- [Rajasthan](#rajasthan) (2)
 - [Tamil Nadu](#tamil-nadu) (2)
-- [Uttar Pradesh](#uttar-pradesh) (1)
+- [Uttar Pradesh](#uttar-pradesh) (3)
 - [West Bengal](#west-bengal) (1)
 
 ## Andhra Pradesh
@@ -28,7 +30,21 @@ Lepakshi, Sri Sathya Sai, Andhra Pradesh · 1530s · Vijayanagara · Granite · 
 
 ![Lepakshi Temple](assets/views/lepakshi-temple.png)
 
+## Delhi
+
+### Red Fort
+
+Old Delhi · 1639–1648 · Mughal · Red sandstone · [view in 3D](https://monuments-of-india-nu.vercel.app/#red-fort)
+
+![Red Fort](assets/views/red-fort.png)
+
 ## Gujarat
+
+### Dwarkadhish Temple
+
+Dwarka, Gujarat · 15th–16th c. · Maru-Gurjara · Limestone · [view in 3D](https://monuments-of-india-nu.vercel.app/#dwarkadhish-temple)
+
+![Dwarkadhish Temple](assets/views/dwarkadhish-temple.png)
 
 ### Nageshwar Temple
 
@@ -38,6 +54,18 @@ Dwarka, Gujarat · Rebuilt 1990s · Nagara · Pink stone · [view in 3D](https:/
 
 ## Karnataka
 
+### Pattadakal Temples
+
+Pattadakal, Bagalkot, Karnataka · 7th–8th centuries · Dravidian and Nagara (Chalukya) · Sandstone · [view in 3D](https://monuments-of-india-nu.vercel.app/#pattadakal-temples)
+
+![Pattadakal Temples](assets/views/pattadakal-temples.png)
+
+### Virupaksha Temple, Hampi
+
+Hampi, Karnataka · 7th c.; enlarged 15th–16th c. · Dravidian (Vijayanagara) · Granite, brick and stucco · [view in 3D](https://monuments-of-india-nu.vercel.app/#virupaksha-temple-hampi)
+
+![Virupaksha Temple, Hampi](assets/views/virupaksha-temple-hampi.png)
+
 ### Vittala Temple, Hampi
 
 Hampi, Karnataka · 15th–16th c. · Vijayanagara · Granite · [view in 3D](https://monuments-of-india-nu.vercel.app/#vittala-temple-hampi)
@@ -46,11 +74,23 @@ Hampi, Karnataka · 15th–16th c. · Vijayanagara · Granite · [view in 3D](ht
 
 ## Maharashtra
 
+### Bhimashankar Temple
+
+Sahyadri hills, Maharashtra · 13th–18th c. · Nagara · Black basalt · [view in 3D](https://monuments-of-india-nu.vercel.app/#bhimashankar-temple)
+
+![Bhimashankar Temple](assets/views/bhimashankar-temple.png)
+
 ### Mumbai Airport Terminal 2
 
 Sahar, Mumbai · 2007–2014 · Contemporary · Steel, glass and concrete · [view in 3D](https://monuments-of-india-nu.vercel.app/#mumbai-airport-t2)
 
 ![Mumbai Airport Terminal 2](assets/views/mumbai-airport-t2.png)
+
+### Trimbakeshwar Temple
+
+Trimbak, Nashik · 1755–1786 · Nagara · Black basalt · [view in 3D](https://monuments-of-india-nu.vercel.app/#trimbakeshwar-temple)
+
+![Trimbakeshwar Temple](assets/views/trimbakeshwar-temple.png)
 
 ## Odisha
 
@@ -65,6 +105,20 @@ Konark, Odisha · c. 1250 CE · Kalinga · Khondalite stone · [view in 3D](http
 Bhubaneswar, Odisha · 11th century · Kalinga · Sandstone and laterite · [view in 3D](https://monuments-of-india-nu.vercel.app/#lingaraja-temple)
 
 ![Lingaraja Temple](assets/views/lingaraja-temple.png)
+
+## Rajasthan
+
+### Chittorgarh Fort
+
+Chittorgarh, Rajasthan · 7th–16th c. · Rajput · Stone · [view in 3D](https://monuments-of-india-nu.vercel.app/#chittorgarh-fort)
+
+![Chittorgarh Fort](assets/views/chittorgarh-fort.png)
+
+### Kumbhalgarh Fort
+
+Rajsamand, Rajasthan · 15th century · Rajput · Stone and lime · [view in 3D](https://monuments-of-india-nu.vercel.app/#kumbhalgarh-fort)
+
+![Kumbhalgarh Fort](assets/views/kumbhalgarh-fort.png)
 
 ## Tamil Nadu
 
@@ -82,11 +136,23 @@ Madurai, Tamil Nadu · 16th–17th c. · Dravidian (Nayak) · Granite and painte
 
 ## Uttar Pradesh
 
+### Kashi Vishwanath Temple
+
+Varanasi, Uttar Pradesh · 1780 · Nagara · Stone with gold plating · [view in 3D](https://monuments-of-india-nu.vercel.app/#kashi-vishwanath-temple)
+
+![Kashi Vishwanath Temple](assets/views/kashi-vishwanath-temple.png)
+
 ### La Martinière College
 
 Lucknow, Uttar Pradesh · c. 1795–1802 · Colonial Baroque, mixed with Nawabi · Brick and stucco · [view in 3D](https://monuments-of-india-nu.vercel.app/#la-martiniere-lucknow)
 
 ![La Martinière College](assets/views/la-martiniere-lucknow.png)
+
+### Taj Mahal
+
+Agra, Uttar Pradesh · 1632–1653 · Mughal · White Makrana marble · [view in 3D](https://monuments-of-india-nu.vercel.app/#taj-mahal)
+
+![Taj Mahal](assets/views/taj-mahal.png)
 
 ## West Bengal
 

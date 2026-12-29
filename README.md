@@ -1,8 +1,9 @@
-# Monuments of India: the ten most detailed
+# Monuments of India: a selection of twenty
 
-The ten most finely modelled landmarks from [Monuments of India](https://github.com/amananandrai/monuments-of-india), a set of 250 Indian
-monuments built in interactive 3D with [three.js](https://threejs.org/). Every model is made in
-code: there are no model files or scans to download.
+Twenty landmarks from [Monuments of India](https://github.com/amananandrai/monuments-of-india), a set of 250 Indian monuments built in interactive
+3D with [three.js](https://threejs.org/): the ten most finely modelled, and the ten with the most
+labelled parts among the rest. Every model is made in code: there are no model files or scans to
+download.
 
 | ![Meenakshi Temple](assets/views/meenakshi-temple.png) | ![Victoria Memorial](assets/views/victoria-memorial.png) | ![Konark Sun Temple](assets/views/konark-sun-temple.png) |
 | :---: | :---: | :---: |
@@ -10,9 +11,9 @@ code: there are no model files or scans to download.
 
 A picture and the facts for each: **[States and monuments](monuments.md)**.
 
-## The ten
+## The ten most finely modelled
 
-| # | Monument | State | Triangles in the building | Kinds of named component |
+| # | Monument | State | Triangles in the building | Labelled parts |
 | ---: | --- | --- | ---: | ---: |
 | 1 | [Meenakshi Temple](https://monuments-of-india-nu.vercel.app/#meenakshi-temple) | Tamil Nadu | 599,270 | 17 |
 | 2 | [Victoria Memorial](https://monuments-of-india-nu.vercel.app/#victoria-memorial) | West Bengal | 577,708 | 14 |
@@ -25,12 +26,27 @@ A picture and the facts for each: **[States and monuments](monuments.md)**.
 | 9 | [Lingaraja Temple](https://monuments-of-india-nu.vercel.app/#lingaraja-temple) | Odisha | 378,789 | 17 |
 | 10 | [Mumbai Airport Terminal 2](https://monuments-of-india-nu.vercel.app/#mumbai-airport-t2) | Maharashtra | 358,178 | 5 |
 
-Links open the model on the full site.
+All 250 models were built at the desktop level and ranked by the triangles in the building itself,
+as `tools/check-detail.mjs` counts them: trees, terrain, water and other surroundings are left out.
 
-**How they were chosen.** All 250 models were built at the desktop level and ranked by the triangles
-in the building itself, as `tools/check-detail.mjs` counts them: trees, terrain, water and other
-surroundings are left out. The last column, from `tools/check-anatomy.mjs`, is for information and
-did not affect the order.
+## The ten with the most labelled parts
+
+| # | Monument | State | Labelled parts | Pieces labelled |
+| ---: | --- | --- | ---: | ---: |
+| 1 | [Chittorgarh Fort](https://monuments-of-india-nu.vercel.app/#chittorgarh-fort) | Rajasthan | 29 | 471 |
+| 2 | [Kumbhalgarh Fort](https://monuments-of-india-nu.vercel.app/#kumbhalgarh-fort) | Rajasthan | 29 | 170 |
+| 3 | [Kashi Vishwanath Temple](https://monuments-of-india-nu.vercel.app/#kashi-vishwanath-temple) | Uttar Pradesh | 25 | 249 |
+| 4 | [Virupaksha Temple, Hampi](https://monuments-of-india-nu.vercel.app/#virupaksha-temple-hampi) | Karnataka | 23 | 218 |
+| 5 | [Trimbakeshwar Temple](https://monuments-of-india-nu.vercel.app/#trimbakeshwar-temple) | Maharashtra | 23 | 103 |
+| 6 | [Taj Mahal](https://monuments-of-india-nu.vercel.app/#taj-mahal) | Uttar Pradesh | 23 | 94 |
+| 7 | [Dwarkadhish Temple](https://monuments-of-india-nu.vercel.app/#dwarkadhish-temple) | Gujarat | 22 | 555 |
+| 8 | [Pattadakal Temples](https://monuments-of-india-nu.vercel.app/#pattadakal-temples) | Karnataka | 22 | 195 |
+| 9 | [Bhimashankar Temple](https://monuments-of-india-nu.vercel.app/#bhimashankar-temple) | Maharashtra | 22 | 64 |
+| 10 | [Red Fort](https://monuments-of-india-nu.vercel.app/#red-fort) | Delhi | 21 | 795 |
+
+The other 240 were ranked by the number of different components their Anatomy view names, counted by
+`tools/check-anatomy.mjs`. Ties go to the monument with more pieces labelled in all (a fort's every
+bastion counts as a piece). Links open the model on the full site.
 
 ## Run locally
 
@@ -46,12 +62,12 @@ npx serve .
 ```text
 index.html, css/style.css   the page and its styling
 js/main.js                  the app: scene, loading, camera, list, plaque
-js/data.js                  the ten monuments: facts, and how to load each
+js/data.js                  the twenty monuments: facts, and how to load each
 js/monuments/<id>.js        one file per monument: the masses
 js/details/<id>.js          one file per monument: finer architecture and the setting
 js/helpers.js, js/parts/    the shared kit the monuments are built from
 assets/                     views, thumbnails and photo textures
-monuments.md                the ten by state (generated)
+monuments.md                the twenty by state (generated)
 tools/                      headless checks and picture tools
 ```
 
@@ -65,6 +81,7 @@ cd tools
 npm install
 npm run check     # registry, filters, heights, triangle budgets and flicker
 npm run detail    # how finely each monument is modelled
+npm run anatomy   # the parts each monument has labelled
 ```
 
 ## Credits

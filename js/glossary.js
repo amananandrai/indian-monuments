@@ -130,6 +130,7 @@ export const GLOSSARY = {
   capital: { term: 'Capital', colour: '#e0a100', def: 'The carved head of a column, on which the beam or the arch rests.' },
   tympanum: { term: 'Tympanum', colour: '#d6336c', def: 'The panel enclosed by an arch or a pediment, often filled with carving.' },
   medallion: { term: 'Medallion', colour: '#d6336c', def: 'A round carved or inlaid ornament, often a lotus rosette.' },
+  mural: { term: 'Mural', colour: '#5f3dc4', def: 'A painting made directly on the plaster of a wall or ceiling.' },
   panel: { term: 'Carved panel', colour: '#5f3dc4', def: 'A framed field of relief or inlay set into a wall.' },
   murti: { term: 'Image', local: 'मूर्ति', colour: '#e8590c', def: 'The carved image of a deity or a saint, in a niche or a shrine.' },
   sculpture: { term: 'Sculpture', colour: '#495057', def: 'Carved figures of gods, guardians, dancers and animals on the walls and towers.' },

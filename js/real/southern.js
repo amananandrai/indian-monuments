@@ -99,16 +99,17 @@ export function monolith(g) { g.setAttribute('cav', new THREE.BufferAttribute(ne
 export function hallBuilder({ T, low, seed = 1, tones }) {
   const PI = Math.PI, Rn = rng(seed), lists = { composite: [], plain: [] }, yalis = [];
   // cols × rows of pillars at `step`, h high on a plinth ph; the middle left clear; the outer ones carry yalis.
-  const hall = (b, x, z, { cols, rows = cols, step, h, ph, clear = [0, 0], every = 1, deep = 2.0, kind = 'composite', key, sides = [0, PI / 2, -PI / 2], w = 3, rich = true, parapet = true }) => {
+  const hall = (b, x, z, { cols, rows = cols, step, h, ph, clear = [0, 0], every = 1, deep = 2.0, kind = 'composite', key, sides = [0, PI / 2, -PI / 2], w = 3, rich = true, parapet = true, roof = true, skip = null }) => {
     const W = (cols - 1) * step + 2.2, D = (rows - 1) * step + 2.2;
     b.at(x, 0, z); plinth(b, box4(W, D), ph, { rich });
     for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
-      const u = i - (cols - 1) / 2, v = j - (rows - 1) / 2; if (Math.abs(u) < clear[0] && Math.abs(v) < clear[1]) continue;
+      const u = i - (cols - 1) / 2, v = j - (rows - 1) / 2; if (Math.abs(u) < clear[0] && Math.abs(v) < clear[1] || skip && skip(i, j)) continue;
       const px = x + u * step, pz = z + v * step; lists[kind].push([px, ph, pz, [h * 0.92, h, h * 0.92], 0, key]);
       if (!every) continue; const e = []; if (i === 0) e.push(-PI / 2); if (i === cols - 1) e.push(PI / 2); if (j === 0) e.push(PI); if (j === rows - 1) e.push(0);
       const onEdge = (i === 0 || i === cols - 1) ? j : i; if (e.length && (e.length > 1 || onEdge % every === 0)) for (const a of e) yalis.push([px + Math.sin(a) * h * 0.1, ph + 0.02, pz + Math.cos(a) * h * 0.1, h * 0.86 / 3.95, a]);
     }
-    b.at(x, 0, z); eave(b, box4(W - 0.4, D - 0.4), ph + h, { deep, w: W - 1.1, d: D - 1.1, beams: low ? 0 : cols - 1 });
+    b.at(x, 0, z); if (roof) eave(b, box4(W - 0.4, D - 0.4), ph + h, { deep, w: W - 1.1, d: D - 1.1, beams: low ? 0 : cols - 1 });
+    else { const y = ph + h; for (let i = 0; i < cols; i++) { const l = (i - (cols - 1) / 2) * step; b.block(0.55, 0.5, D - 0.8, l, y, 0, { r: { l: C.scroll, tile: 0.5 }, all: true }); b.under(0.55, D - 0.8, l, y, 0); } for (let j = 0; j < rows; j++) { const l = (j - (rows - 1) / 2) * step; b.block(W - 0.8, 0.46, 0.55, 0, y + 0.02, l, { r: { l: C.scroll, tile: 0.46 }, all: true }); b.under(W - 0.8, 0.55, 0, y + 0.02, l); } parapet = false; }
     for (const a of sides) stair(b, x + Math.sin(a) * ((Math.abs(Math.sin(a)) > 0.5 ? W : D) / 2 + 0.5), z + Math.cos(a) * ((Math.abs(Math.sin(a)) > 0.5 ? W : D) / 2 + 0.5), a, w, ph);
     // What is left of the brick parapet: little shrines along the roof, some fallen.
     const top = ph + h + 1.1, pick = (l) => l[Math.floor(Rn() * l.length)]; for (const [a, len, dist] of [[0, W, D], [PI, W, D], [PI / 2, D, W], [-PI / 2, D, W]]) { const n = Math.round(len / 2.1); for (let i = 0; i < n; i++) { if (!parapet || Rn() < (tones.gap ?? 0)) continue; const l = (i + 0.5 - n / 2) * len / n, s = 0.95 + Rn() * 0.2, q = dist / 2 - 0.85, m = new THREE.Matrix4().compose(new THREE.Vector3(x + Math.sin(a) * q + Math.cos(a) * l, top - 0.04, z + Math.cos(a) * q - Math.sin(a) * l), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a), new THREE.Vector3(s * (i % 2 ? 0.95 : 1.15), s, s)); T.put(tones.plain ? 'plain' : false, 'hara', i % 2 ? 'shala' : 'kuta', m, pick(tones.walls), pick(tones.eaves), pick(tones.trims)); } }

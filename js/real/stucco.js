@@ -36,6 +36,15 @@ const BODY = /* glsl */ `
   #else
   c = vA;
   #endif
+  #ifdef MURAL
+  { // Murals on lime plaster: figures in cream, green and ochre on red earth, outlined in black, long faded.
+    vec3 r = texture(tRel, vec3(vRuv, L)).rgb; float lo = textureLod(tRel, vec3(vRuv, L), 3.5).b, k = floor(vRuv.x * 12.0), q = rH(vec3(k, floor(vRl.y * 91.0), 4.0)), f = smoothstep(0.36, 0.44, r.b), e = smoothstep(0.1, 0.3, length(r.xy * 2.0 - 1.0)) * f;
+    vec3 fig = q < 0.4 ? vec3(0.62, 0.5, 0.31) : q < 0.6 ? vec3(0.2, 0.29, 0.17) : q < 0.8 ? vec3(0.55, 0.3, 0.09) : vec3(0.55, 0.42, 0.33);
+    c = mix(vA, fig * (0.75 + 0.5 * r.b), f); c = mix(c, vec3(0.045, 0.03, 0.025), e * 0.75);
+    float bd = max(smoothstep(0.93, 0.95, vRuv.y), smoothstep(0.07, 0.05, vRuv.y)); c = mix(c, vec3(0.6, 0.47, 0.26), bd);
+    float lost = smoothstep(0.62, 0.74, rF(p * 1.7 + 5.0) * 0.7 + rN(p * 6.0) * 0.3); c = mix(c, vec3(0.42, 0.37, 0.3), lost * 0.85); L = -1.0;
+  }
+  #endif
   if (L >= 0.0) {
     vec3 r = texture(tRel, vec3(vRuv, L)).rgb; float lo = textureLod(tRel, vec3(vRuv, L), 4.0).b;
     n = normalize(T * (r.x * 2.0 - 1.0) * vRl.z / vRl.y * 7.0 + B * (r.y * 2.0 - 1.0) * vRl.z / vRl.y * 7.0 + N);
@@ -63,10 +72,11 @@ const BODY = /* glsl */ `
   diffuseColor.rgb = c; gN = n; gCav = clamp(cav, 0.0, 1.0) * mix(1.0, 0.5, smoothstep(0.3, 0.95, -N.y));
 }`;
 export async function paintedMaterials() {
+  const variants = [[0, 0, 0], [0, 0, 1], [1, 0, 0], [1, 0, 1], [0, 1, 0], [0, 1, 1], [0, 2, 0]]; // (plain 2: murals)
   const rel = await loadLayers('reliefs.webp', 1024, 512, 8), out = {};
-  for (const [gold, plain, piece] of [[0, 0, 0], [0, 0, 1], [1, 0, 0], [1, 0, 1], [0, 1, 0], [0, 1, 1]]) { // painted, gilt, and plain: limewash or bare brick, long weathered
+  for (const [gold, plain, piece] of variants) { // painted, gilt, and plain: limewash or bare brick, long weathered
     const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: gold ? 0.95 : 0, envMapIntensity: gold ? 1.5 : 1.15, shadowSide: THREE.DoubleSide });
-    m.userData.surface = 'real'; m.defines = { ...(piece ? { PIECE: 1 } : {}), ...(gold ? { GOLD: 1 } : {}), ...(plain ? { PLAIN: 1 } : {}) };
+    m.userData.surface = 'real'; m.defines = { ...(piece ? { PIECE: 1 } : {}), ...(gold ? { GOLD: 1 } : {}), ...(plain === 1 ? { PLAIN: 1 } : plain ? { MURAL: 1 } : {}) };
     m.onBeforeCompile = (s) => {
       s.uniforms.tRel = { value: rel };
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
@@ -90,7 +100,7 @@ varying vec3 vP; varying vec3 vNw; varying vec2 vRuv; varying vec3 vRl; varying 
       patchPart(s);
     };
     m.customProgramCacheKey = () => `stucco${gold}${piece}${plain}`;
-    out[(gold ? 'gold' : plain ? 'plain' : 'paint') + (piece ? 'Piece' : '')] = m;
+    out[(gold ? 'gold' : plain === 2 ? 'mural' : plain ? 'plain' : 'paint') + (piece ? 'Piece' : '')] = m;
   }
   return out;
 }
@@ -141,7 +151,7 @@ export class Towers {
   put(gold, key, kind, m, a, b, c) { const id = `${gold === true ? 'g' : gold ? 'c' : 'p'}|${key}|${kind}`; if (!this.sets.has(id)) this.sets.set(id, []); this.sets.get(id).push([m, a, b, c]); }
   // w × d at its foot (y), h to the top of its finials; `square` ends in a domed cap instead of a vault.
   // near: figures of the finest kind on its front (+z) up to that height.
-  tower({ x = 0, y = 0, z = 0, ry = 0, w, d, h, tiers, seed = 1, taper = 0.56, pitch = 1.2, key = 'gopuram', gold = false, square = false, near = 0, finials = 5, fine = true, tones = PAINTED, crowned = true }) {
+  tower({ x = 0, y = 0, z = 0, ry = 0, w, d, h, tiers, seed = 1, taper = 0.56, pitch = 1.2, key = 'gopuram', gold = false, square = false, near = 0, finials = 5, fine = true, tones = PAINTED, crowned = true, crowd = 1 }) {
     if (!gold && tones.plain) gold = 'plain'; seed = Math.abs(Math.round(seed));
     const low = this.low, b = new Painted(0.02), Rn = rng(seed * 31 + 7), F = new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z), pick = (l) => l[Math.floor(Rn() * l.length)];
     b.m.copy(F); const crown = crowned ? h * (square ? 0.3 : 0.17) : 0, fin = crowned ? Math.min(2.2, h * 0.05) : 0, body = h - crown - fin, rat = 0.955, q = (1 - rat) / (1 - Math.pow(rat, tiers));
@@ -174,7 +184,7 @@ export class Towers {
           const lat = s2 * (L0 + (j + 0.5) * st), corner = Math.abs(lat) > X0 - cw, z0 = Z0 + (corner ? k : 0);
           if (!low || (near && a === 0) || j % 2 === 0) this.put(gold, key, 'pilaster', M(a, s2 * (L0 + j * st + 0.04), Z0 + (L0 + j * st > X0 - cw ? k : 0) + 0.06, Y(0.105), [H * 0.6, H * 0.535, H * 0.45]), pi, wi, trim);
           const r = Rn(), i0 = r < 0.24 ? 0 : r < 0.47 ? 1 : r < 0.62 ? 2 : r < 0.7 ? 4 : r < 0.86 ? 5 : 6, sz = fh * (0.86 + Rn() * 0.2) * (i0 === 4 ? 0.92 : 1);
-          who(i0, a, lat, z0 + 0.32, Y(0.1), sz);
+          if (crowd >= 1 || Rn() < crowd) who(i0, a, lat, z0 + 0.32, Y(0.1), sz);
           if (fine && !low && back > 0.35 && i) who(Rn() < 0.6 ? 2 : 5, a, lat + st * 0.5 * s2 * (j < n - 1 ? 1 : 0), Z0 + Math.min(1.15, back + 0.42), Y(0.0) - 0.02, fh * 0.52, null, true);
         }
         // Horseshoe windows riding on the eave.

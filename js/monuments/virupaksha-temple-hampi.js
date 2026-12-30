@@ -1,141 +1,92 @@
 import * as THREE from 'three';
-import { part } from '../anatomy.js';
-import { M, mat, mesh, box, at, sheet, rng, inst, unitBox, pidaRoof, kalash } from '../helpers.js';
-import { gopuram, wallWithGaps, dravidaVimana } from '../parts/temples.js';
-import { templeDoorway, steps } from '../parts/doorways.js';
-import { mergeByMaterial } from '../parts/components.js';
-import { clusterPillar } from '../parts/sculpture.js';
-import { heightField, fbm, boulders } from '../parts/terrain.js';
-import { addDetails } from '../details/virupaksha-temple-hampi.js';
+import { tag } from '../anatomy.js';
+import { mat, surface } from '../helpers.js';
 import { detail } from '../detail.js';
+import { loadBin } from '../real/load.js';
+import { stoneMaterials, RELIEF as C } from '../real/stone.js';
+import { Masonry } from '../real/masonry.js';
+import { paintedMaterials, Towers, loadDeities, CREAM } from '../real/stucco.js';
+import { box4, many, plainPillar, hallBuilder, closedHall, gateBase, wall, plinth, eave } from '../real/southern.js';
+import { doorLeaves } from '../parts/doorways.js';
+import { dwajasthambha } from '../parts/temples.js';
+import { addDetails, SITE } from '../details/virupaksha-temple-hampi.js';
 
-const GRANITE = mat('#a58d6e', 0.9);
-const GRANITE_DARK = mat('#7d6a53', 0.9);
-const STUCCO = mat('#eadfc6', 0.85);
-const BOULDER = mat('#9c7b5c', 0.95, 0, { flatShading: true });
-const EARTH = mat('#b9a17c', 0.95);
-// The gopurams' stucco is limewashed a pale cream all over, not painted in colours as in the
-// Tamil country: the figures and cornices take shades of the one colour.
-const CREAM = ['#eadfc6', '#e2d3b2', '#f1e8d2', '#d9c9a6', '#e6d8b8'];
+// The Virupaksha temple at Hampi, in worship since the 7th century and enlarged in the 15th and 16th. It
+// faces east, here +z, down the old bazaar street; north is +x, towards the Tungabhadra. The east gopuram
+// stands at z = 0 and two courts run back to z = -170 between walls at x = ±32. Metres.
+const W = 32, L = 170, MID = -75, KZ = -120;
+export const TANK = [66, KZ];
 
-// The layout (js/details/virupaksha-temple-hampi.js repeats it). The temple faces east, here +z:
-// the east gopuram stands at z = 0 and the courts run back to z = -170 between walls at x = ±32;
-// north is +x (the tank, then the Tungabhadra), south is -x (Hemakuta hill).
-const W = 32, L = 170, MID = -75;
+export async function buildVirupaksha() {
+  const low = detail.low, [S, P, geos, B] = await Promise.all([stoneMaterials({ parallax: !low }), paintedMaterials(), loadDeities(), loadBin('hampi')]);
+  const G = S.hampi, g = new THREE.Group(), f = new THREE.Group(), T = new Towers(P, geos), PI = Math.PI, H = hallBuilder({ T, low, seed: 5, tones: CREAM }), { hall } = H; g.add(f);
+  const part = (o, key, to = f) => { if (key) tag(o, key, { keep: true }); to.add(o); return o; };
 
-// Hemakuta: a long whaleback of bare granite south of the temple, rising some 34 m. Its height at (x, z).
-export const hemakuta = (x, z) => {
-  const k = 1 - ((x + 150) / 114) ** 2 - ((z + 70) / 165) ** 2;
-  return k > 0 ? 34 * Math.pow(k, 0.7) * (0.82 + 0.22 * fbm(x, z, { scale: 0.02, octaves: 3 })) - 0.3 : -0.3;
-};
+  /* ---------- the three gateways ---------- */
+  // The great east gopuram has nine storeys, the lowest two of granite; the seven above are brick and stucco.
+  const gb = new Masonry(0.03), gate = (x, z, a, w, d, bh, h, t) => { const pw = w * 0.2, ph = bh * 0.8; gateBase(gb, x, z, a, w, d, bh, { pw, ph }); T.tower({ x, y: bh, z, ry: a, w: w * 0.96, d: d * 0.94, h: h - bh, tones: CREAM, ...t }); const o = doorLeaves(pw - 0.8, ph * 0.9, { open: 1.42 }); o.position.set(x, 0.2, z); o.rotation.y = a; f.add(o); };
+  gate(0, 0, 0, 27, 18, 11.2, 50, { tiers: 7, seed: 2, near: low ? 28 : 24, finials: 9, pitch: 1.35, taper: 0.52 });
+  gate(0, MID, 0, 16, 10.5, 6.6, 19.5, { tiers: 3, seed: 5, near: 14, finials: 7, pitch: 1.3, taper: 0.4 });
+  gate(W, KZ, PI / 2, 15, 9.5, 6.8, 26, { tiers: 5, seed: 7, near: 0, finials: 7, pitch: 1.35, taper: 0.48 });
+  part(gb.mesh(G), 'gopuram');
 
-// A flat-roofed hall of plain square granite pillars, w × d, its pillars h high, on a low plinth.
-function plainHall(w, d, h, step = 3) {
-  const g = new THREE.Group(), p = [];
-  for (let x = -w / 2 + 1; x <= w / 2 - 0.9; x += (w - 2) / Math.round((w - 2) / step)) for (let z = -d / 2 + 1; z <= d / 2 - 0.9; z += (d - 2) / Math.round((d - 2) / step)) p.push([x, 0.8, z, 0.6, h, 0.6]);
-  g.add(box(w, 0.8, d, GRANITE_DARK), inst(unitBox(), p, GRANITE), box(w + 0.8, 0.7, d + 0.8, GRANITE, 0, 0.8 + h, 0));
-  return g;
+  /* ---------- the walls and the cloister ---------- */
+  const w = new Masonry(0.03), col = [], WH = 6;
+  for (const s of [-1, 1]) { wall(w, s * (W + 13) / 2 + s * 0.2, 0, 0, W - 12.4, WH, 1.8); wall(w, s * (W + 7.6) / 2, MID, 0, W - 7.6, 5.4, 1.5); }
+  wall(w, 0, -L, 0, 2 * W, WH, 1.8); wall(w, -W, -L / 2, PI / 2, L, WH, 1.8); wall(w, W, (KZ + 7) / 2, PI / 2, -KZ - 7, WH, 1.8); wall(w, W, (KZ - 7 - L) / 2, PI / 2, L + KZ - 7, WH, 1.8);
+  const run = (x0, z0, x1, z1, nx, nz) => { const len = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(nx, nz), cx = (x0 + x1) / 2 + nx * 3.2, cz = (z0 + z1) / 2 + nz * 3.2, n = Math.round(len / (low ? 5 : 3.2)); w.at(cx, 0, cz, a).block(len, 0.8, 5.2, 0, 0, 0); w.loft(box4(len, 5.0), [{ y: 4.6, o: 0 }, { y: 4.61, o: 0.05, r: { l: C.petals } }, { y: 4.9, o: 0.05 }, { y: 4.92, o: 0.6 }, { y: 5.2, o: 0.55 }, { y: 5.35, o: 0.1 }]); w.under(len, 5.0, 0, 4.6, 0); for (let i = 0; i <= n; i++) for (const q of low ? [2.2] : [2.2, -0.4]) { const l = (i / n - 0.5) * (len - 0.8); col.push([cx + Math.cos(a) * l + Math.sin(a) * q, 0.8, cz - Math.sin(a) * l + Math.cos(a) * q, [3.6, 3.82, 3.6], a]); } };
+  run(-W, -L + 1, -W, MID - 2, 1, 0); run(W, KZ + 9, W, MID - 2, -1, 0); run(-W + 6, -L, 10, -L, 0, 1); run(-W, MID + 2, -W, -3, 1, 0);
+  part(w.mesh(G), 'prakara'); part(many(plainPillar(low), G, col), 'cloister');
+
+  /* ---------- the inner court: the hall of 1510, the closed halls and the sanctum ---------- */
+  const m = new Masonry(0.025), o = new Masonry(0.025);
+  const [, HD] = hall(m, 0, -106, { cols: 6, rows: 7, step: 3.4, h: 4.4, ph: 1.4, clear: [1, 3], deep: 2.2, key: 'mandapa', sides: [0, PI / 2, -PI / 2], w: 3.4 });
+  const zb = -106 - HD / 2; closedHall(m, 0, zb - 8.3, 16, 16, 5.8, { faces: [PI / 2, -PI / 2], ph: 1.4 }); closedHall(m, 0, zb - 22.6, 11.6, 12, 5.8, { ph: 1.4 });
+  for (const s of [-1, 1]) m.at(s * 1.35, 1.4, zb + 0.15).block(0.5, 3.1, 0.5, 0, 0, 0, { r: { l: C.scroll, tile: 0.5 }, all: true }); m.at(0, 1.4, zb + 0.15).block(3.9, 0.6, 0.6, 0, 3.1, 0, { r: { l: C.petals }, all: true });
+  T.tower({ x: 0, y: 6.7, z: zb - 22.6, w: 9.6, d: 9.6, h: 10.5, tiers: 3, seed: 6, square: true, taper: 0.42, fine: false, pitch: 1.3, key: 'garbhagriha', tones: CREAM });
+  part(m.mesh(G), 'mandapa');
+  // The shrines of Pampa and Bhuvaneshwari, north of the sanctum, each under a small tower.
+  for (const z of [-140, -155]) { closedHall(o, 20.5, z, 7.4, 8, 4.2, { ph: 1.0, deep: 1.1, faces: [0, PI / 2, -PI / 2, PI] }); T.tower({ x: 20.5, y: 5.1, z, w: 5.8, d: 5.8, h: 6, tiers: 2, seed: 9 - z, square: true, taper: 0.4, fine: false, pitch: 1.3, key: 'shrine', tones: CREAM }); }
+  part(o.mesh(G), 'shrine');
+
+  /* ---------- the outer court: the hundred-pillared hall and the kitchens ---------- */
+  const h = new Masonry(0.03); hall(h, -17, -44, { cols: 8, rows: 12, step: 2.45, h: 4.0, ph: 0.9, key: 'hundred', every: 0, kind: 'plain', deep: 1.4, sides: [0, PI / 2], w: 2.8, rich: false, parapet: false }); part(h.mesh(G), 'hundred');
+  const k = new Masonry(0.03); closedHall(k, 23.5, -42, 12, 34, 5.2, { faces: [0, -PI / 2, PI], ph: 0.8, deep: 1.2 }); part(k.mesh(G), null);
+
+  /* ---------- on the axis: lamp pillar, flagstaff, and the Nandi in its pavilion ---------- */
+  { const b = new Masonry(0.02).at(0, 0, -81); b.loft(box4(1.9, 1.9), [{ y: 0, o: 0.35 }, { y: 0.35, o: 0.35 }, { y: 0.4, o: 0.05, r: { l: C.petals } }, { y: 0.75, o: 0.05 }, { y: 0.8, o: 0.2 }, { y: 1.0, o: 0.2 }]); b.turned([[0.4, 1.0], [0.34, 1.5], [0.46, 1.6], [0.32, 1.72], [0.28, 4.6], [0.42, 4.75], [0.27, 4.9], [0.24, 8.4], [0.6, 8.65], [0.6, 8.85], [0.2, 8.9], [0.2, 9.4], [0, 9.5]], { seg: 20 }); part(b.mesh(G), null);
+    const n = new Masonry(0.02).at(0, 0, -89.6); plinth(n, box4(4.6, 4.8), 1.0); n.at(0, 0, -89.6); eave(n, box4(4.2, 4.4), 3.7, { deep: 1.0, h: 0.6, w: 3.6, d: 3.8 }); part(n.mesh(G), 'nandi'); part(many(plainPillar(low), G, [-1, 1].flatMap((x) => [-1, 1].map((z) => [x * 1.85, 1.0, -89.6 + z * 1.95, [2.5, 2.75, 2.5]]))), 'nandi');
+    part(many(B[low ? 6 : 5], S.chlorite, [[0, 1.05, -89.4, 0.52, PI]]), 'nandi'); part(dwajasthambha(0, -85, 11), null); }
+  T.flush((x, key) => part(x, key)); H.flush(G, B, low ? 2 : 0, part, { mandapa: 'pillar' });
+
+  /* ---------- the Manmatha tank, outside the north gateway ---------- */
+  { const [TX, TZ] = TANK, t = new Masonry(0.03).at(TX, 0, TZ), R4 = (a, b, y) => box4(a * 2, b * 2).map(([x, z]) => new THREE.Vector3(x, y, z)), X = 21, Z = 28, y1 = 1.4; t.loft(box4(2 * X + 5, 2 * Z + 5), [{ y: 0 }, { y: y1 }], { holes: [R4(X, Z, y1)] }); for (let i = 0; i < 6; i++) { const a = X - i * 0.7, b = Z - i * 0.7, y = y1 - i * 0.22; t.loft(box4(2 * a, 2 * b), [{ y: y - 0.22 }, { y }], { cap: false, inward: true }); t.cap(R4(a, b, y - 0.22), [R4(a - 0.7, b - 0.7, y - 0.22)]); } part(t.mesh(G), 'tank', g);
+    const wm = surface(mat('#4a5c40', 0.06, 0, { envMapIntensity: 0.3 }), 'water'); wm.userData.wave = [1.2, 0.2, 0.006]; wm.userData.reflect = true; const s = new THREE.Mesh(new THREE.PlaneGeometry(2 * X - 6, 2 * Z - 6).rotateX(-PI / 2), wm); s.position.set(TX, 0.28, TZ); s.receiveShadow = true; g.add(s); }
+
+  await addDetails(g, { S, low });
+  return { lifelike: true, site: SITE, north: [1, 0], hour: 8.6, views: VIEWS, parts: NAMES, group: g, focus: f, frame: [-15, 0, -10, 15, 50, 10], view: [-0.62, 0.02, 1], zoom: 0.96, target: [0, 24.5, 0], fog: 6, minElevation: 0.01 };
 }
 
-export function buildVirupaksha() {
-  const g = new THREE.Group(), f = new THREE.Group(), R = rng(27);
-  g.add(f);
-  g.add(box(470, 0.25, 760, EARTH, 40, 0, 60), sheet(130, 1200, M.river, 262, 0.14, 0));
-  // Hemakuta hill, and boulders heaped on it, round its foot and on the far hills.
-  g.add(heightField(240, 340, detail.low ? 40 : 70, hemakuta, { cx: -150, cz: -70, rock: ['#a98a68', '#9c7b5c', '#b39672'], cover: '#a58d6e', steep: 0.9, band: 9 }));
-  const rocks = [];
-  for (let i = 0; i < 34; i++) { const x = -60 - R() * 180, z = -210 + R() * 280; rocks.push([x, z, 2 + R() * 4.5, hemakuta(x, z)]); }
-  for (let i = 0; i < 26; i++) { const a = R() * Math.PI * 2, d = 250 + R() * 110; rocks.push([40 + Math.cos(a) * d * 0.8, -40 + Math.sin(a) * d * 1.3, 7 + R() * 12, 0]); }
-  // More of them close on the hill, and heaps of them, some with one balanced on top.
-  for (let i = 0; i < (detail.low ? 20 : 60); i++) { const x = -40 - R() * 210, z = -230 + R() * 320; rocks.push([x, z, 1.5 + R() * 3.5, hemakuta(x, z)]); }
-  g.add(boulders(rocks.filter(([x, z]) => !(x > 190 && Math.abs(z) < 420) && !(Math.abs(x) < 70 && z > -150 && z < 190)), { seed: 27, color: '#a58868' }));
-
-  // The walls of the two courts, open where the gopurams stand.
-  f.add(wallWithGaps('x', 2 * W + 2, 6, 2, GRANITE, [[0, 24]], 0, 0), wallWithGaps('x', 2 * W + 2, 6, 2, GRANITE, [], 0, -L));
-  f.add(wallWithGaps('x', 2 * W, 5.5, 1.6, GRANITE, [[0, 15]], 0, MID));
-  f.add(wallWithGaps('z', L, 6, 2, GRANITE, [[-120, 14]], W, -L / 2), wallWithGaps('z', L, 6, 2, GRANITE, [], -W, -L / 2));
-  // The east gopuram: nine storeys and about 50 m, tapering steeply; the lowest two are of granite
-  // and the seven above of brick and cream stucco. The gopuram of three storeys between the courts
-  // (traditionally Krishnadevaraya's, 1510), and the
-  // Kanakagiri gopuram of five in the north wall, towards the tank and the river.
-  const lite = detail.low ? { pitch: 2.4, kuduEvery: 3, cheap: true } : { pitch: 1.5, kuduEvery: 1 };
-  f.add(gopuram(22, 15, 48.2, 7, 3, CREAM, lite));
-  f.add(at(gopuram(13, 9, 17, 3, 5, CREAM, lite), 0, 0, MID));
-  f.add(at(gopuram(12, 8, 22, 5, 7, CREAM, lite), W, 0, -120).rotateY(Math.PI / 2));
-
-  // The inner court. The ranga mandapa (1510): an open hall of composite pillars, five bays by
-  // six, on a moulded plinth; behind it the closed hall and the sanctum under its small vimana.
-  const ranga = at(new THREE.Group(), 0, 0, -108), pil = new THREE.Group(), cp = clusterPillar(5, GRANITE, { low: detail.low });
-  ranga.add(part('mandapa', box(20, 1.4, 22, GRANITE_DARK)));
-  for (let i = 0; i < 6; i++) for (let j = 0; j < 7; j++) pil.add(at(cp.clone(), -8.5 + i * 3.4, 1.4, -9.6 + j * 3.2));
-  ranga.add(part('mandapa', mergeByMaterial(pil), box(21.4, 0.9, 23.4, GRANITE_DARK, 0, 6.4, 0), box(20, 0.7, 22, GRANITE, 0, 7.3, 0)));
-  f.add(ranga, at(steps(6, 1.4, 5, GRANITE_DARK), 0, 0, -97));
-  f.add(part('garbhagriha', box(15, 6.6, 15.96, GRANITE, 0, 0, -127), box(10.5, 7.2, 10.5, GRANITE, 0, 0, -140.2)));
-  f.add(at(dravidaVimana(9.4, 3, 2.3, STUCCO, STUCCO, { kalashM: M.gild }), 0, 7.2, -140.2));
-  f.add(at(templeDoorway(1.6, 3.2, { m: GRANITE, open: 0.9 }), 0, 1.4, -119));
-  // The shrines of Pampa and Bhuvaneshwari north of the sanctum, each under a small tower.
-  for (const z of [-134, -148]) f.add(part('garbhagriha', box(7, 5, 8, GRANITE, 21, 0, z), at(dravidaVimana(5, 2, 1.5, STUCCO, STUCCO, { kalashM: M.gild }), 21, 5, z)));
-  // The cloister round the inner court: two rows of pillars under a flat roof against the walls.
-  const cl = [], roofs = [];
-  for (const s of [-1, 1]) {
-    for (let z = MID - 3; z > -L + 3; z -= 3.2) if (!(s > 0 && Math.abs(z + 120) < 7 || s > 0 && z < -128)) cl.push([s * 26, 0.5, z, 0.55, 4.2, 0.55]);
-    roofs.push(...(s > 0 ? [[28.5, 4.7, -94.5, 6.2, 0.6, 36]] : [[-28.5, 4.7, -122.5, 6.2, 0.6, 92]]));
-  }
-  for (let x = -24; x <= 14; x += 3.2) cl.push([x, 0.5, -L + 6, 0.55, 4.2, 0.55]);
-  roofs.push([-8, 4.7, -L + 3.9, 47, 0.6, 6.2]);
-  f.add(inst(unitBox(), cl, GRANITE), inst(unitBox(), roofs, GRANITE_DARK));
-  f.add(part('cloister', box(6.2, 0.5, 36, GRANITE_DARK, 28.5, 0, -94.5), box(6.2, 0.5, 92, GRANITE_DARK, -28.5, 0, -122.5), box(47, 0.5, 6.2, GRANITE_DARK, -8, 0, -L + 3.9)));
-
-  // The outer court: the hundred-pillared hall on the south side, the kitchen range on the north.
-  f.add(part('mandapa', at(plainHall(20, 30, 4.6), -19, 0, -44), box(12, 5.2, 36, GRANITE, 23, 0, -42)));
-
-  // Hampi Bazaar: the street running 700 m east from the gate, some 30 m wide, between long
-  // colonnades of rough granite posts and beams, in places of two storeys (260 m of it here).
-  const post = [], beam = [];
-  for (const s of [-1, 1]) {
-    for (let z = 24; z < 284; z += 3.1) {
-      const two = (z > 60 && z < 110) || (s > 0 && z > 170 && z < 215);
-      for (const x of [18, 23.4]) post.push([s * x, 0.5, z, 0.5, two ? 6.6 : 3.2, 0.5]);
-    }
-    beam.push([s * 20.7, 0, 153.5, 7, 0.5, 262], [s * 20.7, 3.7, 153.5, 7.4, 0.45, 262], [s * 20.7, 7.1, 85, 7.4, 0.45, 51.5]);
-    if (s > 0) beam.push([20.7, 7.1, 192.5, 7.4, 0.45, 46.5]);
-  }
-  g.add(inst(unitBox(), post, GRANITE), inst(unitBox(), beam, GRANITE_DARK));
-
-  // The Manmatha tank outside the north gopuram: steps down to the water on all four sides, set
-  // in a stone embankment.
-  const TX = 62, TZ = -120, tank = new THREE.Group();
-  for (let k = 0; k < 6; k++) {
-    const ox = 44 - k * 2, oz = 56 - k * 2, h = 1.8 - k * 0.27;
-    for (const s of [-1, 1]) tank.add(part('tank', box(ox, h, 1.02, GRANITE, TX, 0, TZ + s * (oz / 2 - 0.5)), box(1.02, h, oz - 2, GRANITE, TX + s * (ox / 2 - 0.5), 0, TZ)));
-  }
-  g.add(mergeByMaterial(tank), sheet(32, 44, M.water, TX, 0.32, TZ));
-
-  // On Hemakuta, the early shrines: small granite temples under stepped pyramid roofs, singly and
-  // in threes sharing a hall.
-  const hk = new THREE.Group();
-  for (const [x, z, n, ry] of [[-84, -18, 3, 0.3], [-104, -62, 1, 0.1], [-92, -104, 3, -0.2], [-128, -30, 1, 0.5], [-70, -64, 1, 0]]) {
-    const t = at(new THREE.Group(), x, hemakuta(x, z) - 0.4, z);
-    t.rotation.y = ry;
-    t.add(box(n === 3 ? 15 : 7, 0.8, 11, GRANITE_DARK), box(6, 3.6, 6, GRANITE, 0, 0.8, 2.2));
-    for (const [sx, sz] of n === 3 ? [[-4.6, 2.2], [4.6, 2.2], [0, -2.4]] : [[0, -2.2]]) {
-      const r = pidaRoof(4.4, 1.4, 5, 0.42, GRANITE, GRANITE_DARK);
-      t.add(box(4.6, 3.8, 4.6, GRANITE, sx, 0.8, sz), at(r, sx, 4.6, sz), at(kalash(0.7, GRANITE), sx, 4.6 + r.userData.top, sz));
-    }
-    hk.add(t);
-  }
-  g.add(mergeByMaterial(hk));
-
-  addDetails(f, g);
-  // From Hemakuta hill, as the temple is most often photographed: the east gopuram over the
-  // courts, the river behind.
-  return { views: VIEWS, group: g, focus: f, view: [-0.85, 0.25, 0.7], zoom: 0.55, target: [0, 20, -40] };
-}
-
-// Camera views of this monument's own, beside the standard ones (js/views.js).
+const NAMES = [
+  { key: 'hara', kind: 'hara', name: 'Parapet shrines', count: 1, note: 'Miniature shrines of brick and plaster along the edge of the roof.' },
+  { key: 'gopuram', kind: 'gopuram', name: 'Gopurams', count: 3, at: [[0, 27, 0, 50], [0, 11, MID, 22], [32, 14, KZ, 28]], note: 'The east gopuram, about 50 m high in nine storeys, two of granite and seven of brick and stucco. Behind it stands the smaller Rayagopuram, given by Krishnadevaraya for his coronation in 1510, and to the north the Kanakagiri gopuram, on the way to the river.' },
+  { key: 'mandapa', kind: 'mandapa', name: 'Ranga mandapa', count: 1, at: [[0, 4.5, -106, 28]], note: 'The open pillared hall Krishnadevaraya added in 1510, before the older closed halls and the sanctum.' },
+  { key: 'pillar', kind: 'pillar', name: 'Composite pillars', at: [[6.8, 3.6, -96, 7]], note: 'Slender colonnettes are cut free round each shaft from the same block of granite.' },
+  { key: 'yali', kind: 'pillar', name: 'Yali pillars', count: 1, at: [[10.2, 3.6, -97, 6], [-10.2, 3.6, -97, 6]], note: 'Rearing beasts with riders, each standing on a small elephant, along the edges of the hall.' },
+  { key: 'garbhagriha', kind: 'garbhagriha', name: 'Sanctum', count: 1, at: [[0, 11, -141, 17]], note: 'The shrine of Virupaksha, a form of Shiva and consort of the river goddess Pampa, under a stucco tower with a gilt finial.' },
+  { key: 'shrine', kind: 'garbhagriha', name: 'Shrines of the goddesses', count: 2, at: [[20.5, 6, -140, 12], [20.5, 6, -155, 12]], note: 'To Pampa and to Bhuvaneshwari, north of the sanctum.' },
+  { key: 'nandi', kind: 'nandi', name: 'Nandi', count: 1, at: [[0, 2.6, -89.6, 7]], note: 'Shiva’s bull, in a little pavilion on the axis, faces the sanctum.' },
+  { key: 'hundred', kind: 'mandapa', name: 'Hundred-pillared hall', count: 1, at: [[-17, 3.6, -44, 32]], note: 'In the outer court, on the south side.' },
+  { key: 'cloister', kind: 'cloister', name: 'Pillared walk', at: [[-28, 3.2, -120, 20]], note: 'Roofed walks on granite pillars run along the inside of the walls.' },
+  { key: 'prakara', kind: 'prakara', name: 'Enclosure', count: 1, at: [[-32, 4, -60, 26]], note: 'The granite wall round the two courts.' },
+  { key: 'tank', kind: 'tank', name: 'Manmatha tank', count: 1, at: [[TANK[0], 1, TANK[1], 52]], note: 'A stepped tank outside the north gateway.' },
+];
 const VIEWS = [
-  { id: 'bazaar', name: 'From the bazaar', pos: [8, 1.8, 84], target: [0, 24, 0], fov: 50 },
-  { id: 'gopuram', name: 'East gopuram', box: [-12, 0, -9, 12, 50, 9], az: 35, el: 8 },
-  { id: 'court', name: 'Courts and halls', box: [-33, 0, -171, 37, 30, 8], az: 205, el: 30, pad: 0.6 },
-  { id: 'sanctum', name: 'Sanctum', box: [-12, 0, -150, 12, 22, -116], az: -50, el: 24 },
+  { id: 'bazaar', name: 'From the bazaar street', pos: [9, 2.0, 66], target: [0, 22, 0], fov: 56 },
+  { id: 'figures', name: 'Stucco figures', pos: [7, 24, 27], target: [1, 20.5, 7], fov: 44 },
+  { id: 'court', name: 'Outer court', pos: [7, 3.2, -22], target: [-3, 8, -75], fov: 52 },
+  { id: 'hall', name: 'Ranga mandapa', pos: [-19, 3.6, -82], target: [-3.5, 4.2, -101], fov: 54 },
+  { id: 'sanctum', name: 'Sanctum tower', pos: [-23, 17, -124], target: [1, 11.5, -140], fov: 44 },
+  { id: 'tank', name: 'Across the tank', pos: [92, 4.2, -146], target: [30, 12, -112], fov: 50 },
+  { id: 'above', name: 'The two courts', pos: [-85, 62, 62], target: [4, 2, -72], fov: 46 },
 ];

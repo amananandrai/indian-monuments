@@ -52,8 +52,8 @@ bastion counts as a piece). Links open the model on the live site.
 
 ## The lifelike redesign
 
-Konark, the Taj Mahal and the Red Fort are rebuilt in the new manner; the other seventeen have the new
-light and sky and still their plainer models.
+Konark, the Taj Mahal, the Red Fort, the Meenakshi Temple and the Victoria Memorial are rebuilt in the new
+manner; the other fifteen have the new light and sky and still their plainer models.
 
 - **Carving:** friezes, wheels, animals and dancers are sculpted as fields and baked to maps and
   compact meshes (`tools/bake`), then laid on masonry that weathers by position: crust, lichen, damp.
@@ -61,6 +61,10 @@ light and sky and still their plainer models.
   net vaults and the inscription drawn and baked by `tools/bake/bake-mughal.mjs`; arches, half-domed recesses,
   onion domes and kiosks come from one kit (`js/real/mughal.js`). The inscription is the opening of Surah
   Ya-Sin in a modern type (Amiri), not a copy of Amanat Khan's hand.
+- **Painted stucco:** seven gods, guardians and musicians and a horned mask are sculpted as fields, each part
+  naming its paint (`tools/bake/deities.js`), thinned to three weights and set on the gopurams by the thousand,
+  every copy in its own colours (`js/real/stucco.js`).
+- **Classical work:** columns, entablatures, balustrades and windows for the Victoria Memorial (`js/real/classical.js`).
 - **Light:** the sun stands where it does at the monument's latitude at the hour chosen on the arc, and
   the sky, its clouds, the haze and the exposure follow from it.
 - **Setting:** trees with photographed leaves, coconut palms built leaflet by leaflet, turf in blades.

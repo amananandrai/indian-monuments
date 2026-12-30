@@ -61,6 +61,8 @@ export class Masonry {
     this.quad(V(-X + t, h, Z - t), V(X - t, h, Z - t), V(X - t, h, -Z + t), V(-X + t, h, -Z + t));
     return this;
   }
+  // The underside of a slab w by d at height y, seen from below.
+  under(w, d, x, y, z) { const V = (a, c) => new THREE.Vector3(x + a * w / 2, y, z + c * d / 2); this.quad(V(-1, -1), V(1, -1), V(1, 1), V(-1, 1)); return this; }
   // Turned stone: a profile [[r, y], ...] round the vertical axis, with `ribs` rounded lobes standing out by amp.
   turned(prof, { x = 0, z = 0, seg = 96, ribs = 0, amp = 0 } = {}) {
     const P = (i, k) => { const [r, y] = prof[i], a = k / seg * Math.PI * 2, q = ribs ? 1 - amp * (1 - Math.abs(Math.sin(a * ribs / 2))) * (prof[i][2] ?? 1) : 1; return new THREE.Vector3(x + Math.sin(a) * r * q, y, z + Math.cos(a) * r * q); };

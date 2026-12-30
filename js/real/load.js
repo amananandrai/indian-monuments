@@ -15,6 +15,7 @@ export const loadBin = (name) => once(name, async () => {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(h.qw === 2 ? new Int16Array(buf, at + h.q, h.n * 3) : new Int8Array(buf, at + h.q, h.n * 3), 3, true));
     if (h.c !== undefined) g.setAttribute('cav', new THREE.BufferAttribute(new Uint8Array(buf, at + h.c, h.n), 1, true));
+    if (h.k !== undefined) g.setAttribute('pw', new THREE.BufferAttribute(new Uint8Array(buf, at + h.k, h.n * 4), 4, true));
     if (h.u !== undefined) { const U = new Int16Array(buf, at + h.u, h.n * 2), uv = new Float32Array(h.n * 2); for (let i = 0; i < uv.length; i++) uv[i] = (U[i] / 32767) * h.um; g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
     g.setIndex(new THREE.BufferAttribute(h.w === 2 ? new Uint16Array(buf, at + h.i, h.ni) : new Uint32Array(buf, at + h.i, h.ni), 1));
     return g;

@@ -1,112 +1,80 @@
 import * as THREE from 'three';
-import { part } from '../anatomy.js';
-import { M, box, cyl, at, onionDome, inst, unitBox } from '../helpers.js';
-import { gopuram, wallWithGaps, dravidaVimana } from '../parts/temples.js';
-import { addDetails } from '../details/meenakshi-temple.js';
+import { tag } from '../anatomy.js';
 import { detail } from '../detail.js';
+import { stoneMaterials, RELIEF as C } from '../real/stone.js';
+import { Masonry } from '../real/masonry.js';
+import { paintedMaterials, Painted, Towers, loadDeities } from '../real/stucco.js';
+import { doorLeaves } from '../parts/doorways.js';
+import { addDetails, SITE } from '../details/meenakshi-temple.js';
 
-export function buildMeenakshi() {
-  const S = M.stucco, Gr = M.granite, g = new THREE.Group();
-  g.add(box(240, 0.3, 270, M.path));
-  // The walls open where the gopurams stand, so each gate leads through.
-  for (const s of [-1, 1]) g.add(wallWithGaps('x', 242, 8, 2.5, S, [[0, 29]], 0, s * 130), wallWithGaps('z', 260, 8, 2.5, S, [[0, 29]], s * 120, 0));
-  for (const s of [-1, 1]) g.add(wallWithGaps('x', 112, 7, 2, S, [[0, 17]], 0, s * 62), wallWithGaps('z', 124, 7, 2, S, [[0, 17]], s * 55, 0));
-  // Fourteen gopurams in all. The four outer ones (the southern one is the tallest) are packed
-  // with figures, a kudu over every bay; four on the inner wall; and three on each shrine's own
-  // enclosure.
-  for (const [x, z, h, rot, seed] of [[0, 130, 52, 0, 1], [0, -130, 47, 0, 2], [120, 0, 49, Math.PI / 2, 3], [-120, 0, 48, Math.PI / 2, 4]]) {
-    const t = gopuram(30, 18, h, 11, seed, undefined, detail.low ? { pitch: 2.4, kuduEvery: 3, cheap: true } : { pitch: 1.45, kuduEvery: 1 });
-    t.position.set(x, 0, z);
-    t.rotation.y = rot;
-    g.add(t);
-  }
-  for (const [x, z, h, rot, seed] of [[0, 62, 30, 0, 5], [0, -62, 27, 0, 6], [55, 0, 32, Math.PI / 2, 7], [-55, 0, 26, Math.PI / 2, 8]]) {
-    const t = gopuram(18, 11, h, 7, seed, undefined, detail.low ? { pitch: 2.6, kuduEvery: 4, cheap: true } : { pitch: 1.7, kuduEvery: 1 });
-    t.position.set(x, 0, z);
-    t.rotation.y = rot;
-    g.add(t);
-  }
-  // The shrines' enclosures: Sundareswarar's round the larger vimana, Meenakshi's round the
-  // smaller, each a low wall with three small gopurams.
-  for (const [cx, cz, hw, gates] of [[12, -20, 15, [[0, 1, 17], [0, -1, 15], [1, 0, 14]]], [-28, 28, 13, [[0, 1, 16], [0, -1, 13], [1, 0, 14]]]]) {
+// The Meenakshi Amman temple at Madurai, mostly of the 16th and 17th centuries. The tallest tower stands
+// over the south gate (+z); east is +x. Metres.
+const OX = 120, OZ = 130, IX = 55, IZ = 62;
+export const TANK = [-58, 90];
+
+export async function buildMeenakshi() {
+  const low = detail.low, [S, P, geos] = await Promise.all([stoneMaterials({ parallax: !low }), paintedMaterials(), loadDeities()]);
+  const G = S.granite, g = new THREE.Group(), T = new Towers(P, geos), add = (o, key) => { if (key) tag(o, key, { keep: true }); g.add(o); return o; };
+  const base = new Masonry(0.03);
+
+  /* ---------- the gates: a carved granite base in two halves, and the painted tower on it ---------- */
+  // Halls and lintels carry the tower across the passage, pw wide and ph high.
+  const gate = (x, z, ry, w, d, bh, o) => {
+    const pw = w * 0.2, ph = bh * 0.8, hw = (w - pw) / 2;
     for (const s of [-1, 1]) {
-      const gx = gates.some(([a, b]) => b === s), gz = gates.some(([a, b]) => a === s);
-      g.add(wallWithGaps('x', hw * 2 + 1, 5, 1.2, S, gx ? [[cx, 11]] : [], cx, cz + s * hw));
-      g.add(wallWithGaps('z', hw * 2 + 1, 5, 1.2, S, gz ? [[cz, 11]] : [], cx + s * hw, cz));
+      const c = Math.cos(ry), n = Math.sin(ry), lx = s * (pw / 2 + hw / 2); base.at(x + c * lx, 0, z - n * lx, ry);
+      const X = hw / 2, Z = d / 2, b = X * 0.36, e = 0.35, pl = [[-X, Z], [-b, Z], [-b, Z + e], [b, Z + e], [b, Z], [X, Z], [X, -Z], [b, -Z], [b, -Z - e], [-b, -Z - e], [-b, -Z], [-X, -Z]], q = bh / 10;
+      base.loft(pl, [{ y: 0, o: 0.5 }, { y: 0.55 * q, o: 0.5 }, { y: 0.6 * q, o: 0.3, r: { l: C.petals } }, { y: 1.0 * q, o: 0.34 }, { y: 1.05 * q, o: 0.12, r: { l: C.march } }, { y: 1.55 * q, o: 0.12 }, { y: 1.6 * q, o: 0.34, r: { l: C.petals } }, { y: 1.95 * q, o: 0.3 },
+        { y: 2.0 * q, o: 0, r: { l: C.shrines, d: 0.2 } }, { y: 4.6 * q, o: 0 }, { y: 4.65 * q, o: 0.3, r: { l: C.scroll } }, { y: 5.05 * q, o: 0.36 }, { y: 5.1 * q, o: 0.6 }, { y: 5.4 * q, o: 0.45 }, { y: 5.45 * q, o: 0.1, r: { l: C.march } }, { y: 5.9 * q, o: 0.1 },
+        { y: 5.95 * q, o: -0.05, r: { l: C.shrines, d: 0.2 } }, { y: 8.5 * q, o: -0.05 }, { y: 8.55 * q, o: 0.2, r: { l: C.petals } }, { y: 8.95 * q, o: 0.26 }, { y: 9.0 * q, o: 0.85 }, { y: 9.35 * q, o: 0.8 }, { y: bh, o: 0.3 }]);
+      // Engaged columns at the corners of each half.
+      for (const sz of [-1, 1]) for (const cx of [-X + 0.35, X - 0.35]) { base.block(0.55, bh * 0.26, 0.34, cx, 2.0 * q, sz * (Z + 0.1), { r: { l: C.scroll, tile: 0.55 }, all: true }); base.block(0.5, bh * 0.25, 0.3, cx, 5.95 * q, sz * (Z + 0.05), { r: { l: C.scroll, tile: 0.5 }, all: true }); }
     }
-    gates.forEach(([sx, sz, h], k) => {
-      const t = gopuram(12, 7, h, 5, 9 + k + (cx > 0 ? 0 : 3), undefined, detail.low ? { pitch: 2.8, kuduEvery: 4, cheap: true } : { pitch: 1.8, kuduEvery: 2 });
-      t.position.set(cx + sx * hw, 0, cz + sz * hw);
-      t.rotation.y = sx ? Math.PI / 2 : 0;
-      g.add(t);
-    });
-  }
-  // Gilded vimanas over the two main shrines: square storeys with their miniature shrines, an
-  // octagonal cap and a kalash. The gopurams stay the tall masses; these are small and gold.
-  for (const [x, z, s] of [[12, -20, 1], [-28, 28, 0.8]]) {
-    const v = new THREE.Group();
-    v.add(box(12, 6, 12, S), box(12.6, 0.5, 12.6, M.gildDeep, 0, 6, 0));
-    v.add(at(dravidaVimana(10.5, 4, 2.3, M.gild, M.gildDeep, { kalashM: M.gild, kalashScale: 0.75, taper: 0.5 }), 0, 6.5, 0));
-    v.position.set(x, 0, z);
-    v.scale.setScalar(s);
-    g.add(v);
-  }
-  g.add(part('mandapa', box(44, 7, 32, Gr, 22, 0, 30), box(34, 7, 40, Gr, -22, 0, -28)));
-  // Golden Lotus Tank inside its cloister: a paved walk round the inside of the cloister wall, and
-  // from it flights of steps down to the water on all four sides, a ring of treads stepping in as
-  // they fall. The gilt lotus stands on its pillar in the middle of the water.
-  const TX = -86, TZ = 10, WALK = 2, WATER = 0.45, NS = 8, TR = 0.5, rise = (WALK - WATER - 0.15) / NS;
-  for (const s of [-1, 1]) g.add(part('tank', box(44, 4.5 + WALK, 3, S, TX, 0, TZ + s * 24.5), box(3, 4.5 + WALK, 52, S, TX + s * 22, 0, TZ)));
-  const ring = (ox, oz, ix, iz, h, m) => {
-    for (const s of [-1, 1]) g.add(part('tank', box(ox, h, (oz - iz) / 2, m, TX, 0, TZ + s * (oz + iz) / 4), box((ox - ix) / 2, h, iz, m, TX + s * (ox + ix) / 4, 0, TZ)));
+    base.at(x, 0, z, ry).block(pw + 0.4, bh - ph - 0.02, d - 0.1, 0, ph, 0); base.block(pw - 0.02, 0.25, d + 1.4, 0, 0, 0);
+    for (const s of [-1, 1]) for (const k of [0.42, 0.14, -0.14, -0.42]) base.block(0.4, ph, 0.7, s * (pw / 2 - 0.2), 0, k * d, { r: { l: C.scroll, tile: 0.7 }, all: true });
+    for (const s of [-1, 1]) base.block(pw + 0.2, 0.7, 0.3, 0, ph - 0.7, s * (d / 2 + 0.02), { r: { l: C.petals, d: 0.05 }, all: true });
+    const dl = doorLeaves(pw - 0.8, ph * 0.9, { open: 1.42 }); dl.position.set(x, 0.2, z); dl.rotation.y = ry; g.add(dl);
+    T.tower({ x, y: bh, z, ry, w: w * 0.97, d: d * 0.95, h: o.h - bh, ...o.t });
   };
-  let ox = 41, oz = 46, ix = 35, iz = 40;
-  ring(ox, oz, ix, iz, WALK, Gr);
-  for (let k = 1; k <= NS; k++) {
-    ox = ix; oz = iz; ix -= 2 * TR; iz -= 2 * TR;
-    ring(ox, oz, ix, iz, WALK - k * rise, Gr);
-  }
-  g.add(part('tank', box(ix + 0.02, 0.15, iz + 0.02, Gr, TX, 0, TZ), box(ix, WATER - 0.15, iz, M.water, TX, 0.15, TZ)));
-  g.add(cyl(0.15, 0.15, 3, M.gild, TX, WATER, TZ, 6), at(onionDome(1, M.gild), TX, WATER + 3, TZ));
-  // The Thousand Pillar Hall: a forest of square granite pillars (a grid of them here, not all 985)
-  // under a flat roof on a low plinth, a solid back wall, its front open.
-  const pil = [];
-  for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) pil.push([66.5 + i * 2.8, 1, 68.5 + j * 2.8, 0.7, 5.6, 0.7]);
-  g.add(part('thousand-pillar-hall', box(42, 1, 42, Gr, 82, 0, 84), box(42, 0.8, 42, Gr, 82, 6.6, 84), box(42, 7.4, 1, Gr, 82, 0, 104.5), inst(unitBox(), pil, Gr)));
-  // Roofed corridors (prakaram) round the inside of the outer wall, 10 m wide, open at the four
-  // gopurams: a flat granite roof on two rows of square pillars, the inner row on the court.
-  const cor = [], roofs = [];
-  for (const s of [-1, 1]) {
-    for (const [a, b] of [[-114, -16], [16, 114]]) {
-      roofs.push([(a + b) / 2, 7, s * 123, b - a, 0.7, 10]);
-      for (let x = a + 1; x < b; x += 4) cor.push([x, 0, s * 118.6, 0.8, 7, 0.8], [x, 0, s * 123.8, 0.8, 7, 0.8]);
-    }
-    for (const [a, b] of [[-118, -16], [16, 118]]) {
-      roofs.push([s * 113, 7, (a + b) / 2, 10, 0.7, b - a]);
-      for (let z = a + 1; z < b; z += 4) cor.push([s * 108.6, 0, z, 0.8, 7, 0.8], [s * 113.8, 0, z, 0.8, 7, 0.8]);
-    }
-  }
-  g.add(inst(unitBox(), cor, Gr), inst(unitBox(), roofs, Gr));
-  addDetails(g, g);
-  // Framed on the monument itself, closer than its grounds would set.
-  // Hundreds of separate parts: merged into a few draw calls once built (js/batch.js).
-  // The home view matches the best-known photograph: the south gopuram towering over the street.
-  return { views: VIEWS, parts: NAMES, group: g, view: [0.35, 0.15, 1], zoom: 0.3, target: [0, 25, 130], batch: true };
+  const E = Math.PI / 2, pit = (p) => ({ pitch: p });
+  gate(0, OZ, 0, 33, 20, 10.4, { h: 51.9, t: { tiers: 9, seed: 1, near: low ? 30 : 26, finials: 9, ...pit(1.3) } });
+  gate(0, -OZ, Math.PI, 31, 18, 9.6, { h: 48.6, t: { tiers: 9, seed: 2, finials: 9, fine: false, ...pit(1.6) } });
+  gate(OX, 0, E, 32, 19, 9.8, { h: 49, t: { tiers: 9, seed: 3, finials: 9, fine: false, ...pit(1.6) } });
+  gate(-OX, 0, -E, 31, 19, 9.8, { h: 49.6, t: { tiers: 9, seed: 4, finials: 9, fine: false, ...pit(1.6) } });
+  gate(0, IZ, 0, 19, 12, 7.4, { h: 30, t: { tiers: 5, seed: 5, finials: 7, fine: false, ...pit(1.6) } });
+  gate(0, -IZ, Math.PI, 18, 11, 7.4, { h: 28, t: { tiers: 5, seed: 6, finials: 7, fine: false, ...pit(1.7) } });
+  gate(IX, 0, E, 19, 12, 7.4, { h: 32, t: { tiers: 5, seed: 7, finials: 7, fine: false, ...pit(1.6) } });
+  gate(-IX, 0, -E, 18, 11, 7.4, { h: 27, t: { tiers: 5, seed: 8, finials: 7, fine: false, ...pit(1.7) } });
+  // The lesser towers, over the gates of the two shrines' own enclosures; the halls hide their bases.
+  for (const [x, z, h, ry, s] of [[12, -3, 18, 0, 9], [12, -38, 16, Math.PI, 10], [30, -20, 16.5, E, 11], [-28, 43, 17, 0, 12], [-28, 13, 15, Math.PI, 13], [-13, 28, 16, E, 14]]) { base.at(x, 0, z, ry).block(12, 8.2, 7.6); T.tower({ x, y: 8.2, z, ry, w: 11.4, d: 7, h: h - 5.2, tiers: 3, seed: s, finials: 5, fine: false, pitch: 1.7 }); }
+
+  /* ---------- the gilded vimanas ---------- */
+  for (const [x, z, s] of [[12, -20, 1], [-28, 28, 0.86]]) { base.at(x, 0, z).block(12.5 * s, 8.4, 12.5 * s); T.tower({ x, y: 8.4, z, w: 10.5 * s, d: 10.5 * s, h: 14 * s, tiers: 2, seed: 20 + x, taper: 0.5, square: true, gold: true, fine: false, pitch: 1.5, key: 'vimana' }); }
+  T.flush(add); add(base.mesh(G), 'gopuram');
+
+  /* ---------- walls ---------- */
+  const w = new Masonry(0.03), wall = (len, x, z, ry, H, t) => w.at(x, 0, z, ry).loft([[-len / 2, t / 2], [len / 2, t / 2], [len / 2, -t / 2], [-len / 2, -t / 2]], [{ y: 0, o: 0.3 }, { y: 0.7, o: 0.3 }, { y: 0.75, o: 0.12, r: { l: C.petals } }, { y: 1.05, o: 0.14 }, { y: 1.1, o: 0 }, { y: H - 0.9, o: 0 }, { y: H - 0.85, o: 0.16, r: { l: C.petals } }, { y: H - 0.5, o: 0.22 }, { y: H - 0.45, o: 0.38 }, { y: H - 0.2, o: 0.3 }, { y: H, o: 0.05 }]);
+  for (const [X, Z, H, t, gx, gz] of [[OX, OZ, 8, 2, 16, 15.6], [IX, IZ, 8.2, 1.8, 9.3, 9.2]]) for (const s of [-1, 1]) for (const q of [-1, 1]) { wall(X - gx + 1, q * (X + gx + 1) / 2, s * Z, 0, H, t); wall(Z - gz - 1, s * X, q * (Z + gz - 1) / 2, E, H, t); }
+  add(w.mesh(G), 'wall');
+
+  await addDetails(g, { S, P, low, add });
+  return { lifelike: true, site: SITE, north: [0, -1], hour: 9.3, views: VIEWS, parts: NAMES, group: g, frame: [-20, 0, 118, 20, 52, 142], view: [0.55, 0.0, 1], zoom: 0.86, target: [0, 24, 130], fog: 9, minElevation: 0.01 };
 }
 
-// This monument's own names for its components (js/anatomy-ui.js): the Anatomy view lists these
-// first, under the name and with the note given here, then the rest under their general terms.
 const NAMES = [
-  { key: 'gopuram', kind: 'gopuram', name: 'Gopurams', note: 'Fourteen in all; the southern one, about 52 m, is the tallest.' },
-  { key: 'vimana', kind: 'vimana', name: 'Gilded vimanas', note: 'Small gold towers over the shrines of Meenakshi and Sundareswarar.' },
-  { key: 'thousand-pillar-hall', kind: 'mandapa', name: 'Thousand Pillar Hall', note: 'A hall of 985 carved granite pillars.' },
-  { key: 'tank', kind: 'tank', name: 'Golden Lotus Tank', note: 'Potramarai Kulam, the temple tank inside its cloister.' },
+  { key: 'gopuram', kind: 'gopuram', name: 'Gopurams', count: 14, at: [[0, 27, 130, 52], [0, 25, -130, 50], [120, 25, 0, 50], [-120, 25, 0, 50]], note: 'Gateway towers, fourteen in all, of brick and plaster on granite bases. The southern one, 51.9 m high, is the tallest; it alone carries some 1,500 painted figures of gods, guardians, musicians and animals.' },
+  { key: 'vimana', kind: 'vimana', name: 'Gilded vimanas', count: 2, at: [[12, 15, -20, 18], [-28, 14.5, 28, 16]], note: 'The gold-covered towers over the two sanctums, of Sundareswarar (Shiva) and of Meenakshi. They are far smaller than the gateway towers round them.' },
+  { key: 'tank', kind: 'tank', name: 'Golden Lotus Tank', count: 1, at: [[TANK[0], 2, TANK[1], 48]], note: 'Potramarai Kulam, about 50 by 37 m, with steps down to the water, a pillared walk round it and a gilded lotus in the middle.' },
+  { key: 'thousand-pillar-hall', kind: 'mandapa', name: 'Thousand Pillar Hall', count: 1, at: [[82, 5, -84, 46]], note: 'A hall of 985 carved granite pillars, now the temple’s museum. Fewer pillars are drawn here.' },
+  { key: 'corridor', kind: 'colonnade', name: 'Pillared corridors', at: [[60, 5, 122, 30], [-60, 5, -122, 30]], note: 'Roofed walks on carved granite pillars run round the inside of the outer wall.' },
+  { key: 'wall', kind: 'enclosure', name: 'Outer wall', at: [[70, 5, 130, 30]], note: 'High granite walls enclose the temple; the outer rectangle is about 254 by 237 m.' },
 ];
-
-// Camera views of this monument's own, beside the standard ones (js/views.js).
 const VIEWS = [
-  { id: 'south', name: 'South gopuram', box: [-18, 0, 122, 18, 52, 140], az: 15, el: 8 },
-  { id: 'towers', name: 'Over the gopurams', pos: [150, 60, 210], target: [0, 20, 20], fov: 46 },
-  { id: 'tank', name: 'Golden Lotus Tank', part: 'tank', az: -60, el: 26 },
-  { id: 'vimana', name: 'Golden vimanas', box: [-30, 0, -40, 30, 24, 0], az: 30, el: 34 },
+  { id: 'figures', name: 'Painted figures', pos: [8, 27, 158], target: [1, 21.5, 138], fov: 42 },
+  { id: 'gate', name: 'South gate', pos: [6, 2.2, 176], target: [0, 19, 134], fov: 62 },
+  { id: 'crown', name: 'Crown of the south tower', pos: [17, 50, 160], target: [1, 45, 131], fov: 40 },
+  { id: 'tank', name: 'Golden Lotus Tank', pos: [-84, 5.2, 72.5], target: [-26, 14, 112], fov: 58 },
+  { id: 'vimana', name: 'Gilded vimanas', pos: [-16, 23, -33], target: [12, 13.5, -20], fov: 46 },
+  { id: 'corridor', name: 'Pillared corridor', pos: [21, 2.4, 120.6], target: [70, 3.2, 121], fov: 58 },
+  { id: 'towers', name: 'All the towers', pos: [165, 88, 235], target: [0, 8, 10], fov: 46 },
 ];

@@ -124,6 +124,8 @@ const PALETTES = {
   khondalite: { cA: '#8a7764', cB: '#a08873', cC: '#ab856b', cPale: '#bfae97', cCrust: '#37322d', age: [0.62, 0.55, 0.75, 1] },
   // The green-black chlorite of its doorways and images.
   chlorite: { cA: '#3b3e39', cB: '#4a4c44', cC: '#53513f', cPale: '#6b6c60', cCrust: '#22231f', age: [0.35, 0.15, 0.4, 0.25] },
+  // Granite of the Tamil country: grey, speckled, rubbed dark where hands and oil have been.
+  granite: { cA: '#8b857b', cB: '#a09a8e', cC: '#978773', cPale: '#b8b2a5', cCrust: '#3d3934', age: [0.42, 0.18, 0.5, 0.8] },
   // The laterite of its core and its court.
   laterite: { cA: '#7a4a35', cB: '#8c5a40', cC: '#6d4433', cPale: '#9a7355', cCrust: '#2c2320', age: [0.75, 0.4, 1.1, 1] },
 };

@@ -389,7 +389,7 @@ function getBuilt(i) {
       // A part whose pieces are instanced is pointed out at the places its builder gives.
       if (r.anatomy) for (const d of r.parts || []) if (d.at) r.anatomy.boxes.set(d.key, d.at.map(([x, y, z, s]) => new THREE.Box3().setFromCenterAndSize(V(x, y, z), V(s, s, s))));
       // The box the home view frames, measured on the separate parts, before any are merged.
-      r.frame = frameBox(r.focus);
+      r.frame = r.frame ? new THREE.Box3(V(...r.frame.slice(0, 3)), V(...r.frame.slice(3))) : frameBox(r.focus);
       // The box the camera views and the Anatomy view treat as the monument: the same, unless the
       // builder names a narrower one (subject: [x0, y0, z0, x1, y1, z1]).
       r.subject = Array.isArray(r.subject) ? new THREE.Box3(V(...r.subject.slice(0, 3)), V(...r.subject.slice(3))) : r.frame;

@@ -18,6 +18,7 @@ const PACK = `
       for (let i = 0; i < N; i++) for (let k = 0; k < 3; k++) { P[i * 3 + k] = Math.round((p.getComponent(i, k) - lo[k]) / sz[k] * 65535); Q[i * 3 + k] = Math.round(n.getComponent(i, k) * qm); }
       if (c) H.qw = 2; H.p = put(P); H.q = put(Q);
       if (c) { const C = new Uint8Array(N); for (let i = 0; i < N; i++) C[i] = Math.max(0, Math.min(255, Math.round(c.getX(i) * 220))); H.c = put(C); }
+      if (g.attributes.pw) H.k = put(g.attributes.pw.array);
       if (uv && !c) { const U = new Int16Array(N * 2); let m = 1; for (let i = 0; i < N * 2; i++) m = Math.max(m, Math.abs(uv.array[i])); for (let i = 0; i < N * 2; i++) U[i] = Math.round(uv.array[i] / m * 32767); H.um = m; H.u = put(U); }
       const I = N < 65536 ? new Uint16Array(g.index.array) : new Uint32Array(g.index.array); H.i = put(I); H.ni = I.length; H.w = N < 65536 ? 2 : 4; head.push(H);
     }
@@ -27,6 +28,16 @@ const PACK = `
     return { b64: btoa(s), info: head.map((h) => [h.n, h.ni / 3, h.sz.map((v) => +v.toFixed(2))]) };
   };`;
 const JOBS = {
+  // Each figure at three weights: for the storeys one stands before, for the rest, and for phones.
+  // Its back, which faces the wall, is left out; the mesh is thinned by meshoptimizer.
+  deities: `const F = await import('/tools/bake/deities.js'), { MeshoptSimplifier: Z } = await import('/tools/node_modules/meshoptimizer/meshopt_simplifier.js'); await Z.ready;
+    const thin = (g, n) => { const p = g.attributes.position, m = g.attributes.normal, ix = [], I = g.index.array; for (let i = 0; i < I.length; i += 3) if (Math.max(m.getZ(I[i]), m.getZ(I[i + 1]), m.getZ(I[i + 2])) > -0.45) ix.push(I[i], I[i + 1], I[i + 2]);
+      const w = g.attributes.pw, at = new Float32Array(p.count * 7); for (let i = 0; i < p.count; i++) { at.set([m.getX(i), m.getY(i), m.getZ(i)], i * 7); for (let k = 0; k < 4; k++) at[i * 7 + 3 + k] = w.getComponent(i, k); }
+      const [r] = Z.simplifyWithAttributes(new Uint32Array(ix), new Float32Array(p.array), 3, at, 7, [0.12, 0.12, 0.12, 0.1, 0.1, 0.1, 0.1], null, n * 3, 1, []);
+      const map = new Map(), keep = [], idx = [...r].map((v) => { if (!map.has(v)) { map.set(v, keep.length); keep.push(v); } return map.get(v); }), o = new THREE.BufferGeometry();
+      for (const [k, q] of Object.entries(g.attributes)) { const s = q.itemSize, A = new q.array.constructor(keep.length * s); keep.forEach((v, i) => { for (let c = 0; c < s; c++) A[i * s + c] = q.array[v * s + c]; }); o.setAttribute(k, new THREE.BufferAttribute(A, s, q.normalized)); } o.setIndex(idx); return o; };
+    const hi = F.DEITIES.map((p) => F.deity(p, 0.026)), mid = F.DEITIES.map((p) => F.deity(p, 0.045));
+    return pack([...hi.map((g, i) => thin(g, F.DEITIES[i] === 'mask' ? 5000 : 2800)), ...mid.map((g, i) => thin(g, F.DEITIES[i] === 'mask' ? 1400 : 470)), ...mid.map((g) => thin(g, 205))]);`,
   figures: `const F = await import('/tools/bake/figures.js'); return pack(F.FIGURES.map((p) => F.dancerGeo(p, 0.021).clone()));`,
   'figures-low': `const F = await import('/tools/bake/figures.js'); return pack(F.FIGURES.map((p) => F.dancerGeo(p, 0.046).clone()));`,
   beasts: `const A = await import('/js/parts/animals.js'), { M } = await import('/js/helpers.js');

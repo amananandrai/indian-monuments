@@ -126,6 +126,8 @@ const PALETTES = {
   chlorite: { cA: '#3b3e39', cB: '#4a4c44', cC: '#53513f', cPale: '#6b6c60', cCrust: '#22231f', age: [0.35, 0.15, 0.4, 0.25] },
   // Granite of the Tamil country: grey, speckled, rubbed dark where hands and oil have been.
   granite: { cA: '#8b857b', cB: '#a09a8e', cC: '#978773', cPale: '#b8b2a5', cCrust: '#3d3934', age: [0.42, 0.18, 0.5, 0.8] },
+  // Hampi's granite: tawny and rose, gone brown on the ledges.
+  hampi: { cA: '#84725f', cB: '#9d8971', cC: '#99785f', cPale: '#b8a78e', cCrust: '#3a322b', age: [0.52, 0.25, 0.55, 0.75] },
   // The laterite of its core and its court.
   laterite: { cA: '#7a4a35', cB: '#8c5a40', cC: '#6d4433', cPale: '#9a7355', cCrust: '#2c2320', age: [0.75, 0.4, 1.1, 1] },
 };

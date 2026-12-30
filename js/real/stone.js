@@ -132,6 +132,12 @@ const PALETTES = {
   brown: { cA: '#766a5b', cB: '#8c7e6c', cC: '#846f5a', cPale: '#a59782', cCrust: '#352f29', age: [0.52, 0.24, 0.55, 0.8] },
   // The red-gold sandstone of the Malaprabha valley.
   sandstone: { cA: '#84634e', cB: '#9d7b62', cC: '#91624c', cPale: '#b3967a', cCrust: '#392d26', age: [0.5, 0.22, 0.6, 0.8] },
+  // Bhubaneswar's: a red-brown sandstone gone dark with ten monsoon centuries.
+  bhubaneswar: { cA: '#6b594c', cB: '#816a5b', cC: '#865f4c', cPale: '#a08c78', cCrust: '#2d2622', age: [0.62, 0.42, 0.65, 0.9] },
+  // The black basalt of the Deccan.
+  basalt: { cA: '#45403d', cB: '#554e4a', cC: '#51463f', cPale: '#736960', cCrust: '#252120', age: [0.4, 0.14, 0.5, 0.75] },
+  // White marble, handled and garlanded.
+  marble: { cA: '#c4bfb4', cB: '#d3cec4', cC: '#bfb6a5', cPale: '#e0dcd3', cCrust: '#7d756a', age: [0.2, 0.04, 0.12, 0.1] },
   // The laterite of its core and its court.
   laterite: { cA: '#7a4a35', cB: '#8c5a40', cC: '#6d4433', cPale: '#9a7355', cCrust: '#2c2320', age: [0.75, 0.4, 1.1, 1] },
 };

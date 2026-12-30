@@ -1,49 +1,19 @@
-import * as THREE from 'three';
-import { at, flag, mat, box, onFace } from '../helpers.js';
-import { pilasters, mouldings, merlons, frieze, mergeByMaterial } from '../parts/components.js';
-import { deepmala, nandiMandapa } from '../parts/temples.js';
-import { trees, stalls, garland, scatter, along } from '../parts/realism.js';
+import { rng } from '../helpers.js';
+import { heightField, rough, smooth } from '../parts/terrain.js';
+import { plantKit, plant, farWoods } from '../real/plants.js';
+import { siteGround, grass } from '../real/ground.js';
 
-// Trimbakeshwar, finer detail. Dimensions follow js/monuments/trimbakeshwar-temple.js: the court
-// 80 × 90 inside walls 6 high and 2 thick, the gatehouse 20 wide in the south wall (z = 45), the
-// temple at z = -24 with its stair down to z = 15.5. Between the stair and the gate, on the axis,
-// the Nandi lies in an open pillared mandapa facing the sanctum, and a pair of tall deepmalas of
-// black basalt stand either side of it; the court walls are moulded at the foot, ribbed with
-// pilasters and coped on their outer face. Then the stalls of the temple street, saffron flags,
-// marigolds over the gateway, and trees on the lower slopes of the hill.
-const SAFFRON = mat('#f08a1c', 0.8, 0, { side: 2 });
-const WALL = mat('#5d5853', 0.9), TRIM = mat('#4a4642', 0.9);
-const BASALT = mat('#3f3b38', 0.88);
-
-function walls(f) {
-  const d = new THREE.Group();
-  for (const [a, dist, runs] of [[Math.PI, 45, [[-40, 40]]], [0, 45, [[-40, -10], [10, 40]]], [Math.PI / 2, 40, [[-45, 45]]], [-Math.PI / 2, 40, [[-45, 45]]]]) {
-    for (const [p, q] of runs) {
-      const l = q - p, mid = (p + q) / 2, lat = a === Math.PI || a === Math.PI / 2 ? -mid : mid;
-      const g = new THREE.Group().add(box(l, 0.5, 0.22, TRIM, 0, 0, 0.11), box(l, 0.25, 0.14, TRIM, 0, 0.75, 0.07), box(l + 0.01, 0.4, 2.5, TRIM, 0, 6, -1));
-      g.add(at(pilasters(l - 2, Math.max(2, Math.round(l / 5)), 0.6, 4.6, 0.14, WALL), 0, 1.1, 0));
-      d.add(onFace(g, a, dist + 1, lat));
-    }
-  }
-  // The gatehouse (20 wide, 9 high and 8 deep on its 1.2 m sill, the passage 4.4 wide and 6 high):
-  // two moulded courses and a carved band above the passage, pilasters either side of it on both
-  // faces, and a row of merlons along its top.
-  const gh = at(new THREE.Group(), 0, 1.2, 45);
-  gh.add(mouldings(20, 8, [[6.6, 0.35, 0.18, TRIM], [7.0, 0.8, 0.06, frieze(WALL)], [8.4, 0.5, 0.3, TRIM]], WALL));
-  for (const a of [0, Math.PI]) {
-    for (const x of [-8.6, -5, 5, 8.6]) gh.add(onFace(at(pilasters(0, 1, 0.7, 6.2, 0.16, WALL), 0, 0.2, 0), a, 4, x));
-    gh.add(onFace(at(merlons(19.4, 0.9, 1.1, 0.4, WALL), 0, 9, 0), a, 3.7));
-  }
-  d.add(gh);
-  f.add(mergeByMaterial(d));
-}
-
-export function addDetails(f, g) {
-  walls(f);
-  f.add(at(nandiMandapa(6, 4.2, BASALT, TRIM, { nandiM: mat('#2f2c2a', 0.6) }), 0, 0, 24));
-  for (const x of [-10, 10]) f.add(at(deepmala(10, BASALT), x, 0, 26));
-  g.add(stalls([...along(6, [-16, 54], [-16, 90]).map(([x, z]) => [x, z, Math.PI / 2]), ...along(6, [16, 54], [16, 90]).map(([x, z]) => [x, z, -Math.PI / 2])]));
-  for (const [x, z] of [[-38, -43], [38, -43], [-38, 43], [38, 43]]) f.add(at(flag(7, SAFFRON), x, 6.4, z));
-  f.add(garland([-8, 9.4, 49.1], [8, 9.4, 49.1], { sag: 0.8, strands: 3 }));
-  g.add(trees(scatter(30, [-95, 95, -100, -70], { seed: 5, gap: 10 }), { kind: 'mango', seed: 5 }));
+// Trimbakeshwar's setting, kept plain: the paved court, green fields and trees outside its wall, and to the
+// south-west the flat-topped ridge of Brahmagiri, where the Godavari rises. The town is left out.
+export const SITE = { land: '#6a7046' };
+const C0 = [0, 8];
+export async function addDetails(g, { low, X, Z0, Z1 }) {
+  const r = (x, c, a, b, w, d) => { x.fillStyle = c; x.fillRect(a - C0[0], b - C0[1], w, d); }, cz = (Z0 + Z1) / 2;
+  const plan = (x) => { r(x, '#0000ff', -X, Z0, X * 2, Z1 - Z0); for (const s of [-1, 1]) { r(x, '#ff0000', s > 0 ? X + 3 : -X - 9, Z0 - 9, 6, Z1 - Z0 + 18); r(x, '#ff0000', -X - 9, s > 0 ? Z1 + 3 : Z0 - 9, X * 2 + 18, 6); } r(x, '#ff0000', X, cz - 4, 70, 8); };
+  const Rn = rng(16), [kit, gr] = await Promise.all([plantKit({ low, lift: 1.5 }), siteGround({ half: 110, centre: C0, plan, res: 1024, lush: 0.95, stone: '#7a90a0', soilTint: '#c9b299' })]); g.add(gr.mesh); if (!low) g.add(grass(gr, { h: 0.09 }));
+  // Brahmagiri: Deccan trap, worn into level cliffs over green slopes.
+  g.add(heightField(2600, 1700, low ? 100 : 220, (x, z) => { const a = (x + 1000) / 620, b = (z + 780) / 300, e = Math.pow(Math.abs(a) ** 2.6 + Math.abs(b) ** 2.6, 1 / 2.6) + rough(x * 0.45, z * 0.45, 0.06, 0.5), k = smooth(1.5, 0.8, e) * 4, q = k - Math.floor(k), st = (Math.floor(k) + smooth(0.45, 1, q) * 0.85 + q * 0.15) / 4; return 205 * (0.5 * smooth(1.8, 0.8, e) + 0.5 * st) + rough(x * 0.5, z * 0.5, 9, 0.5) * smooth(1.8, 1.2, e) * smooth(0.5, 1.1, e) - 4; }, { cx: -1000, cz: -780, rock: ['#4d4a42', '#5b564b'], cover: '#5f7040', steep: 0.9, band: 26 }));
+  const T = [[], [], []], L = []; let n = 0; for (let i = 0; i < 800 && n < (low ? 12 : 34); i++) { const x = C0[0] + (Rn() - 0.5) * 212, z = C0[1] + (Rn() - 0.5) * 212; if (Math.abs(x) < X + 12 && z > Z0 - 12 && z < Z1 + 12 || x > X && Math.abs(z - cz) < 10 || L.some(([a, b]) => Math.hypot(a - x, b - z) < 12)) continue; L.push([x, z]); T[n++ % 3].push([x, z, 8 + Rn() * 5]); }
+  T.forEach((l, i) => l.length && g.add(plant(kit, ['neem', 'cashew', 'neem2'][i], l, { seed: 3 + i })));
+  g.userData.late = (renderer) => { const far = []; for (let i = 0; i < (low ? 420 : 1100); i++) { const a = Rn() * 6.28, d = 122 + 800 * Math.pow(Rn(), 1.4), x = Math.sin(a) * d, z = C0[1] + Math.cos(a) * d; if (x < -40 && z < -190 || z < -220 && x < 160 || x < -330 && z < 60) continue; far.push([x, z, 7 + Rn() * 7, Rn() < 0.55 ? 'neem' : 'cashew']); } g.add(farWoods(renderer, kit, far)); };
 }

@@ -37,7 +37,7 @@ export async function buildMeenakshi() {
     T.tower({ x, y: bh, z, ry, w: w * 0.97, d: d * 0.95, h: o.h - bh, ...o.t });
   };
   const E = Math.PI / 2, pit = (p) => ({ pitch: p });
-  gate(0, OZ, 0, 33, 20, 10.4, { h: 51.9, t: { tiers: 9, seed: 1, near: 26, finials: 9, ...pit(1.3) } });
+  gate(0, OZ, 0, 33, 20, 10.4, { h: 51.9, t: { tiers: 9, seed: 1, near: low ? 30 : 26, finials: 9, ...pit(1.3) } });
   gate(0, -OZ, Math.PI, 31, 18, 9.6, { h: 48.6, t: { tiers: 9, seed: 2, finials: 9, fine: false, ...pit(1.6) } });
   gate(OX, 0, E, 32, 19, 9.8, { h: 49, t: { tiers: 9, seed: 3, finials: 9, fine: false, ...pit(1.6) } });
   gate(-OX, 0, -E, 31, 19, 9.8, { h: 49.6, t: { tiers: 9, seed: 4, finials: 9, fine: false, ...pit(1.6) } });
@@ -66,8 +66,8 @@ const NAMES = [
   { key: 'vimana', kind: 'vimana', name: 'Gilded vimanas', count: 2, at: [[12, 15, -20, 18], [-28, 14.5, 28, 16]], note: 'The gold-covered towers over the two sanctums, of Sundareswarar (Shiva) and of Meenakshi. They are far smaller than the gateway towers round them.' },
   { key: 'tank', kind: 'tank', name: 'Golden Lotus Tank', count: 1, at: [[TANK[0], 2, TANK[1], 48]], note: 'Potramarai Kulam, about 50 by 37 m, with steps down to the water, a pillared walk round it and a gilded lotus in the middle.' },
   { key: 'thousand-pillar-hall', kind: 'mandapa', name: 'Thousand Pillar Hall', count: 1, at: [[82, 5, -84, 46]], note: 'A hall of 985 carved granite pillars, now the temple’s museum. Fewer pillars are drawn here.' },
-  { key: 'corridor', kind: 'corridor', name: 'Pillared corridors', at: [[60, 5, 122, 30], [-60, 5, -122, 30]], note: 'Roofed walks on carved granite pillars run round the inside of the outer wall.' },
-  { key: 'wall', kind: 'wall', name: 'Outer wall', at: [[70, 5, 130, 30]], note: 'High granite walls enclose the temple; the outer rectangle is about 254 by 237 m.' },
+  { key: 'corridor', kind: 'colonnade', name: 'Pillared corridors', at: [[60, 5, 122, 30], [-60, 5, -122, 30]], note: 'Roofed walks on carved granite pillars run round the inside of the outer wall.' },
+  { key: 'wall', kind: 'enclosure', name: 'Outer wall', at: [[70, 5, 130, 30]], note: 'High granite walls enclose the temple; the outer rectangle is about 254 by 237 m.' },
 ];
 const VIEWS = [
   { id: 'figures', name: 'Painted figures', pos: [8, 27, 158], target: [1, 21.5, 138], fov: 42 },

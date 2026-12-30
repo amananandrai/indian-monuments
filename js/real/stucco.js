@@ -132,7 +132,7 @@ export class Towers {
     const low = this.low, b = new Painted(0.02), Rn = rng(seed * 31 + 7), F = new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z), pick = (l) => l[Math.floor(Rn() * l.length)];
     b.m.copy(F); const crown = h * (square ? 0.3 : 0.17), fin = Math.min(2.2, h * 0.05), body = h - crown - fin, rat = 0.955, q = (1 - rat) / (1 - Math.pow(rat, tiers));
     const M = (a, lat, dist, yy, s) => F.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(Math.sin(a) * dist + Math.cos(a) * lat, yy, Math.cos(a) * dist - Math.sin(a) * lat), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a), Array.isArray(s) ? new THREE.Vector3(...s) : new THREE.Vector3(s, s, s)));
-    const lod = (a, yy) => (low ? 16 : near && a === 0 && yy < near ? 0 : 8), who = (i, a, lat, dist, yy, s, inks = null, lite = false) => { const [A, C, E] = inks || [pick(SKINS), pick(CLOTHS), pick(CLOTHS)]; this.put(gold, key, i + (lite && lod(a, yy) ? 16 : lod(a, yy)), M(a, lat, dist, yy, [s * 1.1, s, s * 1.1]), A, C, E); };
+    const lod = (a, yy) => (near && a === 0 && yy < near ? (low ? 8 : 0) : low ? 16 : 8), who = (i, a, lat, dist, yy, s, inks = null, lite = false) => { const [A, C, E] = inks || [pick(SKINS), pick(CLOTHS), pick(CLOTHS)]; this.put(gold, key, i + (lite && lod(a, yy) ? 16 : lod(a, yy)), M(a, lat, dist, yy, [s * 1.1, s, s * 1.1]), A, C, E); };
     const size = (u) => 1 - taper * (1 - Math.pow(1 - u, 1.22));
     let yy = 0;
     for (let i = 0; i < tiers; i++) {
@@ -155,10 +155,10 @@ export class Towers {
         const fh = H * 0.27, big = H * 0.33;
         if (m > ow * 0.5 + 0.2) for (const s2 of [-1, 1]) who(front ? 3 : 6, a, s2 * (ow / 2 + H * 0.17), Z0 + e + 0.24, Y(0.1), big * (front ? 0.82 : 0.75));
         // Pilasters and people along the bays.
-        const L0 = m + 0.3, L1 = X0 + k - 0.25, n = Math.max(1, Math.round((L1 - L0) / (pitch * (low ? 1.8 : 1)))), st = (L1 - L0) / n;
+        const L0 = m + 0.3, L1 = X0 + k - 0.25, n = Math.max(1, Math.round((L1 - L0) / (pitch * (!low ? 1 : near && a === 0 ? 1.12 : near ? 1.6 : 2.3)))), st = (L1 - L0) / n;
         for (const s2 of [-1, 1]) for (let j = 0; j < n; j++) {
           const lat = s2 * (L0 + (j + 0.5) * st), corner = Math.abs(lat) > X0 - cw, z0 = Z0 + (corner ? k : 0);
-          if (!low || j % 2 === 0) this.put(gold, key, 'pilaster', M(a, s2 * (L0 + j * st + 0.04), Z0 + (L0 + j * st > X0 - cw ? k : 0) + 0.06, Y(0.105), [H * 0.6, H * 0.535, H * 0.45]), pi, wi, trim);
+          if (!low || (near && a === 0) || j % 2 === 0) this.put(gold, key, 'pilaster', M(a, s2 * (L0 + j * st + 0.04), Z0 + (L0 + j * st > X0 - cw ? k : 0) + 0.06, Y(0.105), [H * 0.6, H * 0.535, H * 0.45]), pi, wi, trim);
           const r = Rn(), i0 = r < 0.24 ? 0 : r < 0.47 ? 1 : r < 0.62 ? 2 : r < 0.7 ? 4 : r < 0.86 ? 5 : 6, sz = fh * (0.86 + Rn() * 0.2) * (i0 === 4 ? 0.92 : 1);
           who(i0, a, lat, z0 + 0.32, Y(0.1), sz);
           if (fine && !low && back > 0.35 && i) who(Rn() < 0.6 ? 2 : 5, a, lat + st * 0.5 * s2 * (j < n - 1 ? 1 : 0), Z0 + Math.min(1.15, back + 0.42), Y(0.0) - 0.02, fh * 0.52, null, true);

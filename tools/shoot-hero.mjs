@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const out = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../assets/hero');
-const HOUR = { 'konark-sun-temple': 7.4, 'taj-mahal': 8, 'red-fort': 16 };
+const HOUR = { 'konark-sun-temple': 7.4, 'taj-mahal': 8, 'red-fort': 16, 'meenakshi-temple': 9.3, 'victoria-memorial': 16.5 };
 const p = await openPage({ gl: true });
 const all = await p.run(`return (await import('/js/data.js')).MONUMENTS.map((m) => m.id);`), ids = process.argv.slice(2).length ? process.argv.slice(2) : all;
 fs.mkdirSync(out, { recursive: true });

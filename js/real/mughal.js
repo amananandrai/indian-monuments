@@ -143,10 +143,10 @@ export class Mughal extends Masonry {
   }
   // One panel of a wall, x0..x1 by y0..y1: an arch of half-width a sunk d into it, its sill `sill` up,
   // springing at ys and crowned at yt (all from y0). `cusps` cuts its edge; `back` is what fills it (a layer).
-  cell(x0, x1, y0, y1, { a, sill = 0, ys, yt, d = 0.4, cusps = 0, back = 0, spand = 0, open = false, trim = null, tw = 0.16 }) {
+  cell(x0, x1, y0, y1, { a, sill = 0, ys, yt, d = 0.4, cusps = 0, back = 0, spand = 0, open = false, trim = null, tw = 0.16, round = false }) {
     const m = this.m.clone(), cx = (x0 + x1) / 2, h = (x1 - x0) / 2, H = y1 - y0, F = m.clone().multiply(new THREE.Matrix4().makeTranslation(cx, y0 + sill, 0));
     if (sill) this.rect(x0, x1, y0, y0 + sill, 0);
-    this.m = F; const P = cusps ? cusped(a, ys - sill, yt - sill, cusps, 5) : arch(a, ys - sill, yt - sill, 9), Q = [[P[0][0], 0], ...P, [P[P.length - 1][0], 0]];
+    this.m = F; const P = round ? Array.from({ length: 25 }, (_, i) => { const t = Math.PI * (1 - i / 24); return [Math.cos(t) * a, ys - sill + Math.sin(t) * a]; }) : cusps ? cusped(a, ys - sill, yt - sill, cusps, 5) : arch(a, ys - sill, yt - sill, 9), Q = [[P[0][0], 0], ...P, [P[P.length - 1][0], 0]];
     this.pierced(-h, h, 0, H - sill, P, 0, spand);
     for (let i = 0; i + 1 < Q.length; i++) this.quad(V(Q[i + 1][0], Q[i + 1][1], 0), V(Q[i][0], Q[i][1], 0), V(Q[i][0], Q[i][1], -d), V(Q[i + 1][0], Q[i + 1][1], -d));
     this.quad(V(-a, 0, 0), V(a, 0, 0), V(a, 0, -d), V(-a, 0, -d));

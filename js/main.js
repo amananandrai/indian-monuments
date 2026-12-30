@@ -232,13 +232,13 @@ function paintLand() {
 
 const isDark = () => document.documentElement.dataset.theme === 'dark';
 // The hour. By day the sun stands where it does at the monument's latitude at that hour (solar time,
-// in the cool season), and everything follows from it: the sky, the colour of the light, the length of the
+// in the cool season, unless the builder names the sun's declination: 23 in June), and everything follows from it: the sky, the colour of the light, the length of the
 // shadows, the exposure. After seven in the evening it is night.
-const clock = { hour: 15.5, lat: 22, north: [0, -1], cover: 0.44, seed: [0.2, 0.6] };
+const clock = { hour: 15.5, lat: 22, north: [0, -1], decl: -11, cover: 0.44, seed: [0.2, 0.6] };
 const skyMaker = createSky(renderer, { low: detail.low });
 const DUSK = 18, DAWN = 6;
-function sunAt(hour, lat, [nx, nz], out = new THREE.Vector3()) {
-  const d = -11 * Math.PI / 180, f = lat * Math.PI / 180, H = (hour - 12) * 15 * Math.PI / 180;
+function sunAt(hour, lat, [nx, nz], out = new THREE.Vector3(), decl = -11) {
+  const d = decl * Math.PI / 180, f = lat * Math.PI / 180, H = (hour - 12) * 15 * Math.PI / 180;
   const E = -Math.cos(d) * Math.sin(H), N = Math.cos(f) * Math.sin(d) - Math.sin(f) * Math.cos(d) * Math.cos(H), U = Math.sin(f) * Math.sin(d) + Math.cos(f) * Math.cos(d) * Math.cos(H);
   return out.set(N * nx - E * nz, Math.max(U, 0.035), N * nz + E * nx).normalize();
 }
@@ -247,7 +247,7 @@ function applySun({ full = true } = {}) {
   const night = clock.hour > DUSK || clock.hour < DAWN;
   if (night !== isDark()) document.documentElement.dataset.theme = night ? 'dark' : 'light';
   if (night) { applyTheme(); shadowFit.extent = 0; fitShadow(); return; }
-  sunAt(clock.hour, clock.lat, clock.north, SUN_DIR);
+  sunAt(clock.hour, clock.lat, clock.north, SUN_DIR, clock.decl);
   skyMaker.set({ sun: SUN_DIR, land, cover: clock.cover, seed: clock.seed, haze: 1.15 });
   panoRT = skyMaker.quick();
   skyMat.uniforms.pano.value = panoRT.texture;
@@ -329,6 +329,7 @@ const paintNow = () => new Promise((done) => {
 // afternoon sun falls as the builder asked (r.sun).
 function setClock(m, r) {
   clock.lat = m.lat;
+  clock.decl = r.declination ?? -11;
   clock.seed = [Math.abs(m.lng * 7.31) % 1, Math.abs(m.lat * 3.77) % 1];
   if (r.north) clock.north = r.north;
   else { const s = r.sun ? V(...r.sun).normalize() : DEFAULT_SUN, w = sunAt(15.5, m.lat, [0, -1]), a = Math.atan2(s.x, s.z) - Math.atan2(w.x, w.z); clock.north = [-Math.sin(a), -Math.cos(a)]; }

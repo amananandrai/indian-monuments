@@ -67,7 +67,7 @@ export async function addDetails(g, { S, P, low, add }) {
   add(st.mesh(G), 'corridor'); g.add(rf.mesh(P.paint));
 
   /* ---------- the setting, kept plain ---------- */
-  const palms = [], neems = []; for (let i = 0; i < (low ? 5 : 12); i++) { const a = Rn() * 6.28, r = 185 + Rn() * 55, x = Math.sin(a) * r, z = Math.cos(a) * r; if (Math.abs(x) > 40 || z < 0) palms.push([x, z, 11 + Rn() * 6]); }
+  const palms = [], neems = []; for (let i = 0; i < (low ? 3 : 11); i++) { const a = Rn() * 6.28, r = 185 + Rn() * 55, x = Math.sin(a) * r, z = Math.cos(a) * r; if (Math.abs(x) > 40 || z < 0) palms.push([x, z, 11 + Rn() * 6]); }
   for (const [x, z] of [[88, 78], [-92, -84]]) neems.push([x, z, 9 + Rn() * 3]);
   g.add(plant(kit, 'palm', palms, { seed: 4 }), plant(kit, 'neem', neems, { seed: 5 }));
   g.userData.late = (renderer) => { const far = []; for (let i = 0; i < (low ? 600 : 1500); i++) { const a = Rn() * 6.28, d = 330 + 1200 * Math.pow(Rn(), 1.4), x = Math.sin(a) * d, z = Math.cos(a) * d; far.push([x, z, 9 + Rn() * 8, Rn() < 0.35 ? 'palm' : 'neem']); } g.add(farWoods(renderer, kit, far)); };

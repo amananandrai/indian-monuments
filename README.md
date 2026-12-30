@@ -50,6 +50,19 @@ The other 240 were ranked by the number of different components their Anatomy vi
 `tools/check-anatomy.mjs`. Ties go to the monument with more pieces labelled in all (a fort's every
 bastion counts as a piece). Links open the model on the live site.
 
+## The lifelike redesign
+
+Konark is the first monument rebuilt in the new manner; the other nineteen have the new light and sky
+and still their plainer models.
+
+- **Carving:** friezes, wheels, animals and dancers are sculpted as fields and baked to maps and
+  compact meshes (`tools/bake`), then laid on masonry that weathers by position: crust, lichen, damp.
+- **Light:** the sun stands where it does at the monument's latitude at the hour chosen on the arc, and
+  the sky, its clouds, the haze and the exposure follow from it.
+- **Setting:** trees with photographed leaves, coconut palms built leaflet by leaflet, turf in blades.
+- Phones load lighter sculptures and fewer leaves. A slow computer sheds sharpness, then occlusion,
+  then grass.
+
 ## Run locally
 
 A static site with no build step. three.js 0.160 loads from a CDN. Serve the folder with any
@@ -65,10 +78,13 @@ npx serve .
 index.html, css/style.css   the page and its styling
 js/main.js                  the app: scene, loading, camera, list, plaque
 js/data.js                  the twenty monuments: facts, and how to load each
+js/real/                    the lifelike kit: weathered carved stone, sky and sun, trees, turf
 js/monuments/<id>.js        one file per monument: the masses
 js/details/<id>.js          one file per monument: finer architecture and the setting
 js/helpers.js, js/parts/    the shared kit the monuments are built from
 assets/                     views, thumbnails and photo textures
+assets/real/                carvings, sculptures and trees baked by tools/bake
+assets/hero/                the home page's pictures (tools/shoot-hero.mjs)
 monuments.md                the twenty by state (generated)
 tools/                      headless checks and picture tools
 ```
@@ -85,7 +101,7 @@ Hosted on Vercel as a static site. Every push to `main` deploys to production.
 ```bash
 cd tools
 npm install
-npm run check     # registry, filters, heights, triangle budgets and flicker
+npm run check     # registry, heights, triangle budgets and flicker
 npm run detail    # how finely each monument is modelled
 npm run anatomy   # the parts each monument has labelled
 ```
@@ -95,7 +111,9 @@ npm run anatomy   # the parts each monument has labelled
 - **Photo textures** in `assets/textures` are from [Poly Haven](https://polyhaven.com) (CC0).
 - **Map data:** [Natural Earth](https://www.naturalearthdata.com) (public domain), simplified into
   `js/india-map.js`.
-- **Fonts:** Rozha One and Hind (SIL Open Font License).
+- **Trees:** grown with [EZ-Tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck (MIT), with its leaf, turf
+  and soil pictures; bark by [ambientCG](https://ambientcg.com) (CC0).
+- **Font:** Anek, by Ek Type (SIL Open Font License).
 
 ## License
 

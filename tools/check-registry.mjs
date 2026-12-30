@@ -23,7 +23,7 @@ for (const { id, file, fn } of entries) {
   if (!file) { problems.push(`${id}: no load/fn in js/data.js`); continue; }
   if (file !== id) problems.push(`${id}: its builder is js/monuments/${file}.js, not named after the id`);
   for (const dir of ['monuments', 'details']) if (!fs.existsSync(path.join(root, 'js', dir, `${file}.js`))) problems.push(`${id}: js/${dir}/${file}.js is missing`);
-  if (fs.existsSync(path.join(root, 'js/monuments', `${file}.js`)) && !new RegExp(`export function ${fn}\\b`).test(read(`js/monuments/${file}.js`))) problems.push(`${id}: js/monuments/${file}.js does not export ${fn}`);
+  if (fs.existsSync(path.join(root, 'js/monuments', `${file}.js`)) && !new RegExp(`export (async )?function ${fn}\\b`).test(read(`js/monuments/${file}.js`))) problems.push(`${id}: js/monuments/${file}.js does not export ${fn}`);
 }
 const files = new Set(entries.map((e) => e.file));
 for (const dir of ['monuments', 'details']) {

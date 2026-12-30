@@ -54,13 +54,13 @@ export function fitDistance(box, dir, fov, aspect, pad = 1.12) {
 export function standardViews(r) {
   const f = frontOf(r) / RAD;
   return [
-    { id: 'home', name: 'Classic' },
+    { id: 'home', name: 'Overview' },
     { id: 'front', name: 'Front', az: f, el: 1, fov: LONG_FOV },
     { id: 'right', name: 'Right', az: f + 90, el: 1, fov: LONG_FOV },
     { id: 'back', name: 'Back', az: f + 180, el: 1, fov: LONG_FOV },
     { id: 'left', name: 'Left', az: f - 90, el: 1, fov: LONG_FOV },
     { id: 'corner', name: 'Corner', az: f + 45, el: 24 },
-    { id: 'aerial', name: 'Aerial', az: f, el: 86, fov: LONG_FOV },
+    { id: 'aerial', name: 'From above', az: f, el: 86, fov: LONG_FOV },
   ];
 }
 

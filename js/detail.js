@@ -25,7 +25,11 @@ export const detail = { level: 'high', get low() { return this.level === 'low'; 
 // there. Phones keep to 300k for every monument.
 export const STATUES = new Set(['nageshwar-temple', 'victoria-memorial', 'adiyogi']);
 export const STATUE_BUDGET = 1000000;
+// A monument rebuilt in the lifelike manner (js/real) carries its trees, turf and carving in full.
+export const LIFELIKE = new Set(['konark-sun-temple']);
+export const LIFELIKE_BUDGET = { high: 4000000, low: 1200000 };
 export function budgetFor(m, level = detail.level) {
+  if (m && LIFELIKE.has(m.id)) return LIFELIKE_BUDGET[level];
   return level === 'high' && m && STATUES.has(m.id) ? STATUE_BUDGET : BUDGET[level];
 }
 

@@ -57,7 +57,7 @@ function leafMaterial(map, { tint = '#ffffff', through = 0.55, round = 0.65, win
 const depthFor = (map) => { const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.35, side: THREE.DoubleSide }); return d; };
 
 let kit = null;
-export async function plantKit({ low = false } = {}) {
+export async function plantKit({ low = false, lift = 1 } = {}) {
   if (kit) return kit;
   const [T, ash, oak, pine, bark, barkN] = await Promise.all([loadBin('trees'), loadTex('leaf-ash.webp', { colour: true }), loadTex('leaf-oak.webp', { colour: true }), loadTex('leaf-pine.webp', { colour: true }), loadTex('bark.webp', { colour: true }), loadTex('bark-n.webp')]);
   const barkM = (c) => { const m = new THREE.MeshStandardMaterial({ map: bark, normalMap: barkN, color: c, roughness: 0.95 }); m.userData.surface = 'real'; return m; };
@@ -69,14 +69,27 @@ export async function plantKit({ low = false } = {}) {
     neem2: { bark: T[4], leaf: T[5], bm: barkM('#a99a86'), lm: leafMaterial(ash, { tint: '#a8bd80' }), map: ash },
     casuarina: { bark: T[6], leaf: T[7], bm: barkM('#8d7c6b'), lm: leafMaterial(pine, { tint: '#8c9678', through: 0.35 }), map: pine },
     shrub: { bark: T[8], leaf: T[9], bm: barkM('#8d7c6b'), lm: leafMaterial(ash, { tint: '#a9bd7c', wind: 0.02 }), map: ash },
+    cypress: { bark: T[8], leaf: cypressGeo(), bm: barkM('#8d7c6b'), lm: leafMaterial(pine, { tint: '#6f8453', through: 0.2, wind: 0.02 }), map: pine },
     palm: { bark: trunk, leaf: fronds, bm: barkM('#b5a690'), lm: palmLeaf, map: null },
   };
+  for (const k of Object.values(kinds)) if (lift !== 1) k.lm.color.multiplyScalar(lift);
   for (const k of Object.values(kinds)) k.dm = k.map ? depthFor(k.map) : null;
   // Phones draw a little under half of each crown's leaf cards, each larger.
   if (low) for (const k of Object.values(kinds)) if (k.map) k.leaf = thinned(k.leaf, 0.42, 1.45);
   return (kit = kinds);
 }
 
+// A cypress of unit height: a close flame of sprays, all rising.
+function cypressGeo(n = 520) {
+  const R = rng(8), P = [], U = [], I = [];
+  for (let k = 0; k < n; k++) {
+    const h = 0.03 + 0.93 * Math.pow(k / n, 0.92), r = 0.085 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.1 + h * 0.93)), 0.75) * (0.55 + 0.5 * R()), a = k * 2.39996, s = 0.075 * (0.8 + 0.5 * R()) * (1.12 - h * 0.6), x = Math.cos(a) * r, z = Math.sin(a) * r, t = a + 1.57 + (R() - 0.5) * 1.2, w = s * 0.62, lean = 0.22 * s, b = P.length / 3;
+    for (const [i, j] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { P.push(x + Math.cos(t) * w * i + Math.cos(a) * lean * j, h - s * 0.6 + s * 1.7 * j, z + Math.sin(t) * w * i + Math.sin(a) * lean * j); U.push(i * 0.5 + 0.5, j); }
+    I.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  }
+  const top = P.reduce((m, v, i) => (i % 3 === 1 ? Math.max(m, v) : m), 0);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P.map((v, i) => (i % 3 === 1 ? Math.max(0, v / top) : v)), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g;
+}
 // Every so many leaf cards (four corners, two triangles each), grown about their middles.
 function thinned(g, share, grow) {
   const p = g.attributes.position, I = [], ix = g.index.array, seen = new Set();

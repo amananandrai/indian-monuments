@@ -104,7 +104,7 @@ export function createAnatomy({ stage, canvas, camera, goView, setUrl, setAutoRo
       dot.className = 'a-dot';
       dot.style.background = d.colour;
       name.className = 'a-pn';
-      name.textContent = d.name + (d.spots.length > 1 ? ` ×${d.spots.length}` : '');
+      name.textContent = d.name + ((d.count || d.spots.length) > 1 ? ` ×${d.count || d.spots.length}` : '');
       kind.className = 'a-kind';
       const local = localOf(mo, d.kind, d.g);
       kind.textContent = d.g.term === d.name ? local : d.g.term;
@@ -140,7 +140,7 @@ export function createAnatomy({ stage, canvas, camera, goView, setUrl, setAutoRo
       d.label.className = 'lbl';
       d.label.dataset.key = d.key;
       d.label.style.setProperty('--c', d.colour);
-      d.label.textContent = d.name + (d.spots.length > 1 ? ` ×${d.spots.length}` : '');
+      d.label.textContent = d.name + ((d.count || d.spots.length) > 1 ? ` ×${d.count || d.spots.length}` : '');
       d.w = 0;
       layer.append(d.label);
     }
@@ -365,6 +365,7 @@ export function createAnatomy({ stage, canvas, camera, goView, setUrl, setAutoRo
       return true;
     },
     pause() { playTour(false); },
+    close() { if (on) set(false); },
     // Escape: out of the chosen component, then out of the Anatomy view. False if neither applied.
     back() {
       if (tour) { endTour(); return true; }

@@ -1,0 +1,28 @@
+// The pictures of the home page: each monument as the site itself shows it, sky and all.
+//   node shoot-hero.mjs [id ...]        writes assets/hero/<id>.webp
+import { openPage } from './lib/browser.mjs';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const out = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../assets/hero');
+const HOUR = { 'konark-sun-temple': 7.4 };
+const p = await openPage({ gl: true });
+const all = await p.run(`return (await import('/js/data.js')).MONUMENTS.map((m) => m.id);`), ids = process.argv.slice(2).length ? process.argv.slice(2) : all;
+fs.mkdirSync(out, { recursive: true });
+for (const id of ids) {
+  const q = await p.newPage({ viewport: { width: 1440, height: 900 } });
+  await q.goto(`${p.origin}/index.html?detail=high#${id}`);
+  await q.waitForFunction(() => document.getElementById('status').hidden, null, { timeout: 300000 });
+  await q.addStyleTag({ content: '.chrome, .labels { display: none !important }' });
+  await q.evaluate((h) => { document.getElementById('rotate').click(); if (h) window.setHour(h); }, HOUR[id]);
+  await q.waitForFunction(() => window.skyReady(), null, { timeout: 120000 });
+  await q.waitForTimeout(1500);
+  const tmp = `${out}/${id}.png`;
+  await q.screenshot({ path: tmp, timeout: 120000 });
+  execFileSync('python3', ['-c', `from PIL import Image; import sys; Image.open(sys.argv[1]).convert('RGB').save(sys.argv[1][:-3] + 'webp', quality=82, method=6)`, tmp]);
+  fs.unlinkSync(tmp);
+  console.log(id);
+  await q.close();
+}
+await p.close();

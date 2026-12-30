@@ -17,12 +17,12 @@ import { upgradeTrees, scatterGround } from './parts/realism.js';
 import { naturalize } from './naturalize.js';
 import { loadPhotoTextures } from './textures.js';
 import { MONUMENTS } from './data.js';
-import { STYLE_GROUPS, MATERIAL_GROUPS, styleMatches, materialMatches } from './filters.js';
 import { createMap } from './map.js';
 import { detail, chooseDetail } from './detail.js';
 import { resetParts, collectParts } from './anatomy.js';
 import { HOME_FOV, viewsFor, resolveView, flight } from './views.js';
 import { createAnatomy } from './anatomy-ui.js';
+import { createSky, sunlight } from './real/sky.js';
 
 // Full models on desktops and laptops, lighter ones on phones (js/detail.js).
 detail.level = chooseDetail();
@@ -56,8 +56,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // the monument and nothing in the scene moves, so orbiting the camera never changes them.
 // setEnvironment() asks for a new shadow map when a monument is shown.
 renderer.shadowMap.autoUpdate = false;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMapping = THREE.AgXToneMapping;
 loadPhotoTextures(renderer, { maps: !detail.low });
 
 const scene = new THREE.Scene();
@@ -82,12 +81,12 @@ const skyMat = new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
   uniforms: {
     top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, land: { value: new THREE.Color() },
-    sunDir: { value: SUN_DIR }, night: { value: 0 }, time: { value: 0 },
+    sunDir: { value: SUN_DIR }, night: { value: 0 }, time: { value: 0 }, pano: { value: null }, sunCol: { value: new THREE.Color(1, 1, 1) },
   },
   vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: /* glsl */ `
     uniform vec3 top, horizon, land, sunDir;
-    uniform float night, time;
+    uniform float night, time; uniform sampler2D pano; uniform vec3 sunCol;
     varying vec3 vDir;
     float kHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float kNoise(vec2 p) {
@@ -97,6 +96,14 @@ const skyMat = new THREE.ShaderMaterial({
     }
     void main() {
       vec3 dir = normalize(vDir);
+      if (night < 0.5) {
+        // By day, the panorama of js/real/sky.js, and the disc of the sun over it.
+        vec2 q = vec2(atan(dir.z, dir.x) * 0.15915494 + 0.5, asin(clamp(dir.y, -1.0, 1.0)) * 0.31830989 + 0.5);
+        vec3 c = textureLod(pano, q, 0.0).rgb;
+        float cl = smoothstep(0.99994, 0.99999, dot(dir, sunDir));
+        gl_FragColor = vec4(c + sunCol * cl * 60.0 * smoothstep(12.0, 4.0, dot(c, vec3(0.333)) * 0.0 + 4.0), 1.0);
+        return;
+      }
       float h = dir.y, day = 1.0 - night;
       vec3 col = mix(horizon, top, pow(clamp(h, 0.0, 1.0), 0.55));
       col = mix(col, horizon * mix(vec3(1.06, 1.02, 0.95), vec3(1.0), night), (1.0 - smoothstep(0.0, 0.2, h)) * 0.6);
@@ -162,19 +169,22 @@ const envGround = new THREE.Mesh(new THREE.CircleGeometry(10, 32), envGroundMat)
 envGround.rotation.x = -Math.PI / 2;
 envGround.position.y = -0.4;
 envScene.add(envGround);
-let envRT = null;
+let envRT = null, panoRT = null;
 function updateEnvironment() {
   if (envRT) envRT.dispose();
-  envRT = pmrem.fromScene(envScene, 0.04);
+  envRT = panoRT && !isDark() ? pmrem.fromEquirectangular(panoRT.texture) : pmrem.fromScene(envScene, 0.04);
   scene.environment = envRT.texture;
 }
 
 // Post-processing: ambient occlusion in corners and under eaves, and a glow for lights at night.
-const composer = new EffectComposer(renderer);
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: fancy && !detail.low ? 4 : 0 }));
 composer.addPass(new RenderPass(scene, camera));
 const gtao = new GTAOPass(scene, camera, 1, 1);
 gtao.enabled = fancy;
 composer.addPass(gtao);
+gtao.blendIntensity = 0.9;
+// Leaves and grass are cut from cards the occlusion pass would see whole: it leaves them out.
+{ const hide = gtao.overrideVisibility.bind(gtao); gtao.overrideVisibility = () => { hide(); scene.traverse((o) => { if (o.userData.noAO && o.visible) { gtao._visibilityCache.set(o, true); o.visible = false; } }); }; }
 const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.7, 0.5, 0.9);
 bloom.enabled = false;
 composer.addPass(bloom);
@@ -182,24 +192,26 @@ composer.addPass(bloom);
 // spires and cornices. The scene is drawn into the composer's own target, which is not
 // multisampled, so without this pass there is no antialiasing at all.
 const smaa = new SMAAPass(1, 1);
-smaa.enabled = hd;
+smaa.enabled = false; // the composer's own target is multisampled
 composer.addPass(smaa);
 composer.addPass(new OutputPass());
-// A gentle colour grade on desktops, after tone mapping: warmer light, shadows lifted a touch
-// towards a warm grey, and a little more saturation, for the look of hazy Indian daylight.
+// The last touch, after tone mapping: a photograph's contrast and depth of colour, and a little
+// falling off of light towards the corners.
 const grade = new ShaderPass({
-  uniforms: { tDiffuse: { value: null } },
+  uniforms: { tDiffuse: { value: null }, warm: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float warm; varying vec2 vUv;
+    float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main() {
-      vec4 t = texture2D(tDiffuse, vUv);
-      vec3 c = t.rgb * vec3(1.025, 1.0, 0.965);
-      c += vec3(0.014, 0.010, 0.004) * (1.0 - c);
-      float l = dot(c, vec3(0.299, 0.587, 0.114));
-      gl_FragColor = vec4(clamp(mix(vec3(l), c, 1.06), 0.0, 1.0), t.a);
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = mix(vec3(l), c, 1.34);
+      c = clamp(c, 0.0, 1.0); c = mix(c, c * c * (3.0 - 2.0 * c), 0.42);
+      c *= mix(vec3(1.0), vec3(1.03, 1.0, 0.955), warm);
+      vec2 q = vUv - 0.5; c *= 1.0 - 0.2 * pow(dot(q, q) * 2.0, 1.5);
+      gl_FragColor = vec4(c + (h(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);
     }`,
 });
-grade.enabled = hd;
 composer.addPass(grade);
 
 // The open land: the theme's colour, or, where a monument's site is green or shaped terrain, that
@@ -218,35 +230,70 @@ function paintLand() {
   envGroundMat.color.copy(land).multiplyScalar(0.8);
 }
 
+const isDark = () => document.documentElement.dataset.theme === 'dark';
+// The hour. By day the sun stands where it does at the monument's latitude at that hour (solar time,
+// in the cool season), and everything follows from it: the sky, the colour of the light, the length of the
+// shadows, the exposure. After seven in the evening it is night.
+const clock = { hour: 15.5, lat: 22, north: [0, -1], cover: 0.44, seed: [0.2, 0.6] };
+const skyMaker = createSky(renderer, { low: detail.low });
+const DUSK = 18, DAWN = 6;
+function sunAt(hour, lat, [nx, nz], out = new THREE.Vector3()) {
+  const d = -11 * Math.PI / 180, f = lat * Math.PI / 180, H = (hour - 12) * 15 * Math.PI / 180;
+  const E = -Math.cos(d) * Math.sin(H), N = Math.cos(f) * Math.sin(d) - Math.sin(f) * Math.cos(d) * Math.cos(H), U = Math.sin(f) * Math.sin(d) + Math.cos(f) * Math.cos(d) * Math.cos(H);
+  return out.set(N * nx - E * nz, Math.max(U, 0.035), N * nz + E * nx).normalize();
+}
+let skyTimer = 0;
+function applySun({ full = true } = {}) {
+  const night = clock.hour > DUSK || clock.hour < DAWN;
+  if (night !== isDark()) document.documentElement.dataset.theme = night ? 'dark' : 'light';
+  if (night) { applyTheme(); shadowFit.extent = 0; fitShadow(); return; }
+  sunAt(clock.hour, clock.lat, clock.north, SUN_DIR);
+  skyMaker.set({ sun: SUN_DIR, land, cover: clock.cover, seed: clock.seed, haze: 1.15 });
+  panoRT = skyMaker.quick();
+  skyMat.uniforms.pano.value = panoRT.texture;
+  applyTheme();
+  shadowFit.extent = 0;
+  fitShadow();
+  clearTimeout(skyTimer);
+  if (full) skyTimer = setTimeout(() => skyMaker.begin(), 60);
+}
 function applyTheme() {
   const cs = getComputedStyle(document.documentElement);
   const col = (n) => new THREE.Color(cs.getPropertyValue(n).trim() || '#888');
-  const night = cs.getPropertyValue('--scene-mode').trim() === 'night';
-  skyMat.uniforms.top.value.copy(col('--sky-top'));
-  skyMat.uniforms.horizon.value.copy(col('--sky-horizon'));
+  const night = isDark();
   skyMat.uniforms.night.value = night ? 1 : 0;
-  themeGround.copy(col('--ground'));
+  themeGround.copy(night ? col('--ground') : DAY_GROUND);
   paintLand();
-  scene.fog.color.copy(col('--sky-horizon'));
   nightState.on = night;
   nightState.objects.forEach((o) => { o.visible = night; });
   // Lamps and lanterns shown or hidden: their shadows change with them.
   renderer.shadowMap.needsUpdate = true;
-  bloom.enabled = night;
   if (night) {
+    skyMat.uniforms.top.value.copy(col('--sky-top'));
+    skyMat.uniforms.horizon.value.copy(col('--sky-horizon'));
+    scene.fog.color.copy(col('--sky-horizon'));
     hemiLight.color.set('#8796c8'); hemiLight.groundColor.set('#2a2630'); hemiLight.intensity = 0.3;
     sun.color.set('#a9b8ff'); sun.intensity = 0.7;
     flood.intensity = 1.6;
+    renderer.toneMappingExposure = 1.25;
+    Object.assign(bloom, { enabled: true, strength: 0.7, radius: 0.5, threshold: 0.9 });
+    grade.uniforms.warm.value = 0;
   } else {
-    hemiLight.color.set('#d4e4ff'); hemiLight.groundColor.set('#b49a72'); hemiLight.intensity = 0.45;
-    sun.color.set('#fff1dc'); sun.intensity = 2.8;
-    flood.intensity = 0;
+    const c = sunlight(SUN_DIR, 1.15), up = SUN_DIR.y;
+    sun.color.copy(c); sun.intensity = 22;
+    skyMat.uniforms.sunCol.value.copy(c);
+    hemiLight.intensity = 0; flood.intensity = 0;
+    // The haze takes the colour of the sky near the horizon.
+    const px = new Uint16Array(4 * 512), f = scene.fog.color.setRGB(0, 0, 0);
+    if (panoRT) { renderer.readRenderTargetPixels(panoRT, 0, 131, 512, 1, px); for (let i = 0; i < 512; i++) { f.r += THREE.DataUtils.fromHalfFloat(px[i * 4]) / 512; f.g += THREE.DataUtils.fromHalfFloat(px[i * 4 + 1]) / 512; f.b += THREE.DataUtils.fromHalfFloat(px[i * 4 + 2]) / 512; } f.multiplyScalar(0.9); }
+    // Exposed for the sunlit stone, as a camera would be: longer as the light goes.
+    const lit = 22 * (c.r * 0.3 + c.g * 0.59 + c.b * 0.11) * (0.35 + 0.65 * Math.min(1, up * 1.6)) + 2.4;
+    renderer.toneMappingExposure = 6.1 / lit;
+    Object.assign(bloom, { enabled: hd, strength: 0.09, radius: 0.7, threshold: 6 / (6.1 / lit) * 0.2 });
+    grade.uniforms.warm.value = 1 - Math.min(1, up * 1.4);
   }
   updateEnvironment();
 }
-applyTheme();
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
-new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
 
 /* ---------- status and loading progress ---------- */
 // The notice over the scene: a line of text and, while a monument loads, a progress bar under it.
@@ -278,6 +325,18 @@ const paintNow = () => new Promise((done) => {
   requestAnimationFrame(() => { clearTimeout(t); setTimeout(done, 0); });
 });
 
+// A monument's own hour, latitude and north. Where a builder gives no north, it is set so that the
+// afternoon sun falls as the builder asked (r.sun).
+function setClock(m, r) {
+  clock.lat = m.lat;
+  clock.seed = [Math.abs(m.lng * 7.31) % 1, Math.abs(m.lat * 3.77) % 1];
+  if (r.north) clock.north = r.north;
+  else { const s = r.sun ? V(...r.sun).normalize() : DEFAULT_SUN, w = sunAt(15.5, m.lat, [0, -1]), a = Math.atan2(s.x, s.z) - Math.atan2(w.x, w.z); clock.north = [-Math.sin(a), -Math.cos(a)]; }
+  if (!clock.chosen) clock.hour = r.hour || 15.5;
+  ground.visible = !r.lifelike;
+  applySun();
+}
+
 /* ---------- framing & switching ---------- */
 const built = new Map();
 let current = -1, home = null, tween = null;
@@ -306,26 +365,29 @@ function getBuilt(i) {
       await step('build');
       // Components the builder tags (js/anatomy.js) are numbered from 1 for each monument.
       resetParts();
-      const r = mod[m.fn]();
+      const r = await mod[m.fn]();
       r.focus = r.focus || r.group;
       // The colour of the land round the site, read before the seas are extended over it.
-      r.land = siteLand(r);
+      r.land = r.lifelike ? new THREE.Color(r.site.land) : siteLand(r);
+      if (r.group.userData.late) r.group.userData.late(renderer);
       // On desktops, grass tufts and stones on the open ground round it (js/parts/realism.js), then
       // fuller trees, each while the monument has triangles to spare under the desktop budget
       // (js/detail.js). Phones keep plain trees and bare ground.
-      if (!detail.low) { await step('plant'); scatterGround(r, detail.budget); upgradeTrees(r.group, detail.budget); }
+      if (!detail.low && !r.lifelike) { await step('plant'); scatterGround(r, detail.budget); upgradeTrees(r.group, detail.budget); }
       await step('colour');
-      naturalize(r.group);
+      if (!r.lifelike) naturalize(r.group);
       await step('depth');
       // Faces that share a plane get different depth offsets, so they don't flicker.
-      separateCoplanar(r.group, 0.005);
+      if (!r.lifelike) separateCoplanar(r.group, 0.005);
       // The same for merged, instanced and turned parts, which the pass above cannot separate.
-      separateMerged(r.group);
+      if (!r.lifelike) separateMerged(r.group);
       await step('land');
-      blendIntoLand(r);
+      if (!r.lifelike) blendIntoLand(r);
       // The monument's named components: their vertices numbered for the shader, their boxes kept
       // for labels and close-ups (js/anatomy.js). null where the builder tagged none.
       r.anatomy = collectParts(r.group);
+      // A part whose pieces are instanced is pointed out at the places its builder gives.
+      if (r.anatomy) for (const d of r.parts || []) if (d.at) r.anatomy.boxes.set(d.key, d.at.map(([x, y, z, s]) => new THREE.Box3().setFromCenterAndSize(V(x, y, z), V(s, s, s))));
       // The box the home view frames, measured on the separate parts, before any are merged.
       r.frame = frameBox(r.focus);
       // The box the camera views and the Anatomy view treat as the monument: the same, unless the
@@ -466,7 +528,6 @@ function setEnvironment(h) {
   view.floor = null;
   applyLens();
   controls.maxPolarAngle = Math.PI / 2 - h.minEl;
-  SUN_DIR.copy(h.sun);
   const sc = sun.shadow.camera;
   sc.near = radius * 0.5;
   sc.far = radius * 6;
@@ -502,7 +563,7 @@ function fitShadow() {
   sc.left = sc.bottom = -extent;
   sc.right = sc.top = extent;
   sc.updateProjectionMatrix();
-  sun.shadow.normalBias = extent * 0.00086;
+  sun.shadow.normalBias = extent * 0.0016;
   renderer.shadowMap.needsUpdate = true;
 }
 
@@ -709,7 +770,8 @@ function goView(v, instant = false) {
   markView(v.id || '');
 }
 function buildViewBar(r) {
-  views = viewsFor(r);
+  // The measured elevations are left to the plainer models; the named places say more.
+  views = viewsFor(r).filter((v) => !(r.lifelike && ['front', 'right', 'back', 'left', 'corner'].includes(v.id)));
   viewBar.replaceChildren(...views.map((v, k) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -733,7 +795,6 @@ let wanted = -1, firstFrame = false;
 async function select(i, instant = false) {
   wanted = i;
   items.forEach((el, k) => el.setAttribute('aria-current', String(k === i)));
-  items[i].scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
   if (i === current) return;
   // While a monument loads for the first time, say so; the one before stays in view.
   const slow = !built.has(i) && setTimeout(() => {
@@ -787,8 +848,9 @@ async function select(i, instant = false) {
     paintLand();
     updateEnvironment();
   }
+  setClock(MONUMENTS[i], r);
+  showHour();
   flyTo(home, first || instant);
-  renderInfo(MONUMENTS[i]);
   mirror = fancy ? r.mirror : null;
   reflection.on.value = mirror ? 1 : 0;
   // The neighbours in the list are the likeliest next clicks.
@@ -797,275 +859,136 @@ async function select(i, instant = false) {
   prefetch(order[(pos - 1 + order.length) % order.length]);
 }
 
-/* ---------- sidebar: grouped by state, with search ---------- */
+/* ---------- home: the names, a picture of each, the map ---------- */
 const $ = (id) => document.getElementById(id);
-
-// Day or night: follows the device until the visitor picks one, which is then remembered.
-const themeBtn = $('theme');
-const isNight = () => getComputedStyle(document.documentElement).getPropertyValue('--scene-mode').trim() === 'night';
-// The button names the scene it switches to: "Night" with a moon by day, "Day" with a sun by night.
-const syncThemeBtn = () => {
-  const to = isNight() ? 'Day' : 'Night';
-  themeBtn.querySelector('.label').textContent = to;
-  themeBtn.setAttribute('aria-label', `Switch to the ${to.toLowerCase()} scene`);
-  themeBtn.dataset.to = to.toLowerCase();
-};
-themeBtn.addEventListener('click', () => {
-  const t = isNight() ? 'light' : 'dark';
-  document.documentElement.dataset.theme = t;
-  try { localStorage.setItem('theme', t); } catch (e) { /* private window: the choice lasts this visit */ }
-  syncThemeBtn();
-});
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncThemeBtn);
-syncThemeBtn();
+const stageEl = $('stage');
 const byId = new Map(MONUMENTS.map((m, i) => [m.id, i]));
 const items = new Array(MONUMENTS.length);
-const order = [];
-const list = $('list');
-const groups = new Map();
-MONUMENTS.forEach((m, i) => { if (!groups.has(m.state)) groups.set(m.state, []); groups.get(m.state).push(i); });
-[...groups.keys()].sort().forEach((state) => {
-  const g = document.createElement('li');
-  g.className = 'grp';
-  const h = document.createElement('button');
-  h.type = 'button';
-  h.className = 'grp-h';
-  h.setAttribute('aria-expanded', 'true');
-  h.innerHTML = '<span class="grp-name"></span><span class="grp-n"></span>';
-  h.querySelector('.grp-name').textContent = state;
-  h.querySelector('.grp-n').textContent = groups.get(state).length;
-  const ul = document.createElement('ul');
-  h.addEventListener('click', () => {
-    const open = h.getAttribute('aria-expanded') !== 'true';
-    h.setAttribute('aria-expanded', String(open));
-    ul.hidden = !open;
+// In the order they were built.
+const order = MONUMENTS.map((_, i) => i).sort((a, b) => MONUMENTS[a].year - MONUMENTS[b].year);
+const list = $('list'), hero = $('hero');
+const when = (y) => (y < 0 ? `${-y} BCE` : y < 1000 ? `${y} CE` : `${y}`);
+
+// The picture behind the names follows the one pointed at.
+let shown = -1;
+function showHero(i) {
+  if (i === shown) return;
+  shown = i;
+  const m = MONUMENTS[i], img = new Image();
+  items.forEach((el, k) => el.classList.toggle('is-shown', k === i));
+  $('hn-local').textContent = m.local;
+  $('hn-local').lang = m.lang;
+  $('hn-place').textContent = m.place;
+  img.alt = '';
+  img.src = `assets/hero/${m.id}.webp`;
+  img.decode().catch(() => {}).then(() => {
+    if (shown !== i) return;
+    hero.append(img);
+    requestAnimationFrame(() => requestAnimationFrame(() => img.classList.add('in')));
+    setTimeout(() => { while (hero.children.length > 1 && hero.firstChild !== img) hero.firstChild.remove(); }, 900);
   });
-  for (const i of groups.get(state)) {
-    const mo = MONUMENTS[i];
-    order.push(i);
-    const li = document.createElement('li');
-    li.dataset.i = i;
-    const b = document.createElement('button');
-    b.className = 'item';
-    b.type = 'button';
-    b.innerHTML = `<span class="name"></span><span class="h"></span><span class="place"></span>`;
-    b.querySelector('.name').textContent = mo.name;
-    b.querySelector('.h').textContent = mo.stat[1];
-    b.querySelector('.place').textContent = mo.place;
-    b.addEventListener('click', () => showMonument(i, { push: mode === 'map' }));
-    b.addEventListener('pointerenter', () => { map.highlight(mo.id); prefetch(i); });
-    b.addEventListener('pointerleave', () => map.highlight(null));
-    b.addEventListener('focus', () => { map.highlight(mo.id); prefetch(i); });
-    b.addEventListener('blur', () => map.highlight(null));
-    items[i] = b;
-    li.appendChild(b);
-    ul.appendChild(li);
-  }
-  g.append(h, ul);
-  list.appendChild(g);
-});
+}
+for (const i of order) {
+  const mo = MONUMENTS[i], li = document.createElement('li'), b = document.createElement('button');
+  li.dataset.i = i;
+  b.type = 'button';
+  b.className = 'item';
+  b.innerHTML = '<span class="name"></span><span class="yr"></span>';
+  b.querySelector('.name').textContent = mo.name;
+  b.querySelector('.yr').textContent = when(mo.year);
+  b.addEventListener('click', () => showMonument(i, { push: true }));
+  const near = () => { showHero(i); map && map.highlight(mo.id); prefetch(i); }, far = () => map && map.highlight(null);
+  b.addEventListener('pointerenter', near);
+  b.addEventListener('focus', near);
+  b.addEventListener('pointerleave', far);
+  b.addEventListener('blur', far);
+  items[i] = b;
+  li.append(b);
+  list.append(li);
+}
 const q = $('q');
-q.placeholder = `Search ${MONUMENTS.length} monuments`;
+q.addEventListener('input', () => {
+  const s = q.value.trim().toLowerCase(), hit = (m) => `${m.name} ${m.place} ${m.state} ${m.style} ${m.material}`.toLowerCase().includes(s);
+  let n = 0;
+  list.querySelectorAll('li').forEach((li) => { li.hidden = !hit(MONUMENTS[+li.dataset.i]); if (!li.hidden) n++; });
+  $('q-empty').hidden = n > 0;
+  if (map) map.setFilter(s ? hit : null);
+});
+// The map is drawn the first time it is asked for.
+let map = null;
+$('map-toggle').addEventListener('click', () => {
+  const on = $('mapview').hidden;
+  $('mapview').hidden = !on;
+  $('map-toggle').setAttribute('aria-pressed', String(on));
+  $('map-toggle').textContent = on ? 'Show pictures' : 'Show on a map';
+  $('home').classList.toggle('has-map', on);
+  if (on && !map) map = createMap($('mapview'), MONUMENTS, { onSelect: (id) => showMonument(byId.get(id), { push: true }) });
+  if (on) map.render();
+});
 
-/* ---------- architectural style & material filtering ---------- */
-// The groups are defined in js/filters.js; their chips are built here, after the "All" chip in
-// index.html, each with a tooltip saying how many monuments it holds.
-function buildChips(kind, groups, field) {
-  const el = document.querySelector(`.chips[data-filter="${kind}"]`);
-  if (!el) return;
-  for (const gr of groups) {
-    const n = MONUMENTS.filter((m) => gr.test.test(m[field])).length;
-    if (!n) continue; // no monument here belongs to this group
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'chip';
-    b.dataset.val = gr.id;
-    b.textContent = gr.label;
-    b.title = `${n} monument${n === 1 ? '' : 's'}`;
-    el.appendChild(b);
-  }
-}
-buildChips('style', STYLE_GROUPS, 'style');
-buildChips('material', MATERIAL_GROUPS, 'material');
-
-let activeStyle = '';
-let activeMaterial = '';
-
-function matchesFilter(m) {
-  const t = q.value.trim().toLowerCase();
-  if (t) {
-    const haystack = `${m.name} ${m.place} ${m.state} ${m.style} ${m.material}`.toLowerCase();
-    if (!haystack.includes(t)) return false;
-  }
-  return styleMatches(m, activeStyle) && materialMatches(m, activeMaterial);
-}
-
-function applyFilters() {
-  const isFiltering = !!(q.value.trim() || activeStyle || activeMaterial);
-  let visibleCount = 0;
-
-  list.querySelectorAll('.grp').forEach((g) => {
-    let groupAny = false;
-    g.querySelectorAll('li').forEach((li) => {
-      const m = MONUMENTS[+li.dataset.i];
-      const hit = matchesFilter(m);
-      li.hidden = !hit;
-      if (hit) {
-        groupAny = true;
-        visibleCount++;
-      }
-    });
-    g.hidden = !groupAny;
-    if (isFiltering && groupAny) {
-      g.querySelector('ul').hidden = false;
-      g.querySelector('.grp-h').setAttribute('aria-expanded', 'true');
-    }
-  });
-
-  const emptyEl = $('q-empty');
-  emptyEl.hidden = visibleCount > 0;
-  if (visibleCount === 0) {
-    emptyEl.textContent = isFiltering
-      ? 'No monument matches that search or filter.'
-      : 'No monument matches that search.';
-  }
-
-  const summary = $('filter-summary');
-  const countEl = $('filter-count');
-  if (summary && countEl) {
-    summary.hidden = !isFiltering;
-    if (isFiltering) {
-      countEl.textContent = `${visibleCount} of ${MONUMENTS.length} monuments`;
-    }
-  }
-
-  const mobFilterBtn = $('mobile-filter-btn');
-  if (mobFilterBtn) {
-    mobFilterBtn.setAttribute('aria-pressed', String(isFiltering));
-  }
-
-  map.setFilter(isFiltering ? matchesFilter : null);
-}
-
-q.addEventListener('input', applyFilters);
-
-const filterContainer = $('filters');
-if (filterContainer) {
-  filterContainer.addEventListener('click', (e) => {
-    const chip = e.target.closest('.chip');
-    if (!chip) return;
-    const group = chip.closest('.chips');
-    const filterType = group ? group.dataset.filter : null;
-    const val = chip.dataset.val || '';
-
-    if (filterType === 'style') {
-      activeStyle = (activeStyle === val && val !== '') ? '' : val;
-      group.querySelectorAll('.chip').forEach((c) => {
-        c.classList.toggle('is-active', (c.dataset.val || '') === activeStyle);
-      });
-    } else if (filterType === 'material') {
-      activeMaterial = (activeMaterial === val && val !== '') ? '' : val;
-      group.querySelectorAll('.chip').forEach((c) => {
-        c.classList.toggle('is-active', (c.dataset.val || '') === activeMaterial);
-      });
-    }
-    applyFilters();
-  });
-
-  const clearBtn = $('filter-clear');
-  if (clearBtn) {
-    clearBtn.addEventListener('click', () => {
-      q.value = '';
-      activeStyle = '';
-      activeMaterial = '';
-      filterContainer.querySelectorAll('.chips').forEach((group) => {
-        group.querySelectorAll('.chip').forEach((c) => {
-          c.classList.toggle('is-active', (c.dataset.val || '') === '');
-        });
-      });
-      applyFilters();
-    });
-  }
-}
-
-const mobFilterBtn = $('mobile-filter-btn');
-const searchEl = document.querySelector('.search');
-if (mobFilterBtn && searchEl) {
-  mobFilterBtn.addEventListener('click', () => {
-    const open = searchEl.classList.toggle('is-open-mobile');
-    mobFilterBtn.setAttribute('aria-expanded', String(open));
-    if (open) {
-      setTimeout(() => q.focus(), 100);
-    }
-  });
-}
-
-$('sub').textContent = `${MONUMENTS.length} landmarks modelled in 3D, almost all at their real proportions. Pick one on the map or from the list, then drag to walk around it.`;
-
+/* ---------- a monument's name, and what there is to say about it ---------- */
 function renderInfo(mo) {
-  $('p-place').textContent = mo.place;
-  $('p-name').textContent = mo.name;
+  $('p-name').textContent = $('ab-name').textContent = mo.name;
   $('p-local').textContent = mo.local;
   $('p-local').lang = mo.lang;
+  $('p-place').textContent = mo.place;
+  $('p-built').textContent = $('ab-built').textContent = mo.built;
   $('p-stat-label').textContent = mo.stat[0];
   $('p-stat').textContent = mo.stat[1];
-  $('p-built').textContent = mo.built;
   $('p-style').textContent = mo.style;
   $('p-material').textContent = mo.material;
-  const ul = $('p-facts');
-  ul.replaceChildren(...mo.facts.map((t) => { const li = document.createElement('li'); li.textContent = t; return li; }));
-  // Where a model departs from true scale to fit the view, the plaque says so.
+  $('p-facts').replaceChildren(...mo.facts.map((f) => { const li = document.createElement('li'); li.textContent = f; return li; }));
+  // Where a model departs from true scale to fit the view, the panel says so.
   $('p-scale').textContent = mo.scaleNote ? `Scale: ${mo.scaleNote}` : '';
   $('p-scale').hidden = !mo.scaleNote;
-  // The Historical Atlas of India, a site of its own, opens at the year the monument was finished
-  // (https://historical-atlas-of-india.vercel.app/#1653).
-  const when = mo.year < 0 ? `${-mo.year} BCE` : mo.year < 1000 ? `${mo.year} CE` : `${mo.year}`;
   $('p-timeline').href = `https://historical-atlas-of-india.vercel.app/#${mo.year}`;
-  $('p-timeline').textContent = `See India in ${when} in the Historical Atlas →`;
+  $('p-timeline').textContent = `See India in ${when(mo.year)} in the Historical Atlas`;
 }
-// On phones the plaque sits below the model as a collapsed bar; tapping it reveals the details.
-const plaque = $('plaque'), pToggle = $('p-toggle');
-function setPlaqueOpen(open) {
-  plaque.classList.toggle('is-open', open);
-  pToggle.setAttribute('aria-expanded', String(open));
-  pToggle.querySelector('.visually-hidden').textContent = open ? 'Hide details' : 'Show details';
+function setAbout(open) {
+  $('about').hidden = !open;
+  $('about-toggle').setAttribute('aria-expanded', String(open));
+  if (open) anatomy.close();
 }
-pToggle.addEventListener('click', () => setPlaqueOpen(!plaque.classList.contains('is-open')));
-plaque.querySelector('.p-head').addEventListener('click', (e) => { if (!e.target.closest('.p-toggle') && pToggle.offsetParent) pToggle.click(); });
+$('about-toggle').addEventListener('click', () => setAbout($('about').hidden));
+$('about-close').addEventListener('click', () => { setAbout(false); $('about-toggle').focus(); });
 
-// Collapse the sidebar, or hide the details card, so the monument is seen in full. Both choices are remembered.
-const appEl = document.querySelector('.app'), sideToggle = $('side-toggle'), detailsToggle = $('details-toggle');
-const stageEl = $('stage');
-function setSideCollapsed(c, save) {
-  appEl.classList.toggle('side-collapsed', c);
-  sideToggle.setAttribute('aria-expanded', String(!c));
-  sideToggle.setAttribute('aria-label', c ? 'Expand the sidebar' : 'Collapse the sidebar');
-  if (save) try { localStorage.setItem('side', c ? 'collapsed' : 'open'); } catch (e) { /* not remembered */ }
+/* ---------- the sun's path ---------- */
+// An arc from sunrise to sunset, and past its end the night. Dragging moves the sun: the light follows
+// at once, with the sky sketched small, and the full sky is drawn when the sun is let go.
+const hour = $('hour'), RISE = 6, SET = 18, END = +hour.max;
+const arcAt = (h) => { const x = 12 + (h - RISE) / (END - RISE) * 376, k = (h - RISE) / (SET - RISE); return [x, 78 - Math.sin(Math.min(1.12, k) * Math.PI) * 64]; };
+{ const pts = []; for (let h = RISE; h <= SET + 0.01; h += 0.25) pts.push(arcAt(h).map((v) => v.toFixed(1)).join(' ')); $('sun-path').setAttribute('d', `M${pts.join('L')}`); }
+function showHour() {
+  const h = clock.hour, [x, y] = arcAt(h), night = h > DUSK, pts = [];
+  for (let k = RISE; k < Math.min(h, SET); k += 0.2) pts.push(arcAt(k).map((v) => v.toFixed(1)).join(' '));
+  pts.push(`${x.toFixed(1)} ${Math.min(y, 78).toFixed(1)}`);
+  $('sun-done').setAttribute('d', night ? '' : `M${pts.join('L')}`);
+  for (const id of ['sun-disc', 'sun-glow']) { $(id).setAttribute('cx', x); $(id).setAttribute('cy', night ? 56 : y); }
+  $('sun').classList.toggle('is-night', night);
+  hour.value = h;
+  const m = Math.round(h * 60 / 5) * 5, hh = Math.floor(m / 60), text = night ? 'Night' : `${((hh + 11) % 12) + 1}:${String(m % 60).padStart(2, '0')} ${hh < 12 ? 'am' : 'pm'}`;
+  $('hour-out').textContent = text;
+  hour.setAttribute('aria-valuetext', text);
 }
-function setDetailsHidden(h, save) {
-  stageEl.classList.toggle('hide-plaque', h);
-  detailsToggle.setAttribute('aria-pressed', String(h));
-  detailsToggle.setAttribute('aria-label', h ? 'Show the details card' : 'Hide the details card');
-  detailsToggle.querySelector('.label').textContent = h ? 'Show details' : 'Hide details';
-  if (save) try { localStorage.setItem('details', h ? 'hidden' : 'shown'); } catch (e) { /* not remembered */ }
-}
-sideToggle.addEventListener('click', () => setSideCollapsed(!appEl.classList.contains('side-collapsed'), true));
-detailsToggle.addEventListener('click', () => setDetailsHidden(!stageEl.classList.contains('hide-plaque'), true));
-try {
-  setSideCollapsed(localStorage.getItem('side') === 'collapsed');
-  setDetailsHidden(localStorage.getItem('details') === 'hidden');
-} catch (e) { /* storage unavailable */ }
+let sunDue = false;
+hour.addEventListener('input', () => {
+  clock.hour = +hour.value;
+  clock.chosen = true;
+  showHour();
+  if (!sunDue) { sunDue = true; requestAnimationFrame(() => { sunDue = false; applySun({ full: false }); }); }
+});
+hour.addEventListener('change', () => applySun());
 
-/* ---------- views: the map home and a monument's 3D scene ---------- */
-let mode = 'map';
-// The Anatomy view: the monument's components tinted, labelled and listed (js/anatomy-ui.js).
+/* ---------- home and a monument's 3D scene ---------- */
+let mode = 'home';
+// The parts of the monument: tinted, labelled and listed (js/anatomy-ui.js).
 const anatomy = createAnatomy({
   stage: stageEl, canvas, camera, controls, goView,
   setUrl: (part) => { if (mode === 'monument' && current !== -1) setUrl(part ? `${MONUMENTS[current].id}/${part}` : MONUMENTS[current].id, false); },
   setAutoRotate: (on) => setAutoRotate(on),
   setShift: (px) => { shiftTo = px; },
 });
-const map = createMap($('mapview'), MONUMENTS, { onSelect: (id) => showMonument(byId.get(id), { push: true }) });
+$('anatomy-toggle').addEventListener('click', () => { $('about').hidden = true; $('about-toggle').setAttribute('aria-expanded', 'false'); });
 
 function setUrl(hash, push) {
   const url = hash ? `#${hash}` : location.pathname + location.search;
@@ -1074,47 +997,46 @@ function setUrl(hash, push) {
 function showMonument(i, { push = false, instant = false, part = null } = {}) {
   restoreDressing();
   mode = 'monument';
-  stage.classList.remove('is-map');
+  stage.classList.remove('is-home');
+  $('home').inert = true;
+  $('chrome').inert = false;
+  renderInfo(MONUMENTS[i]);
   startLoop();
   resize();
-  // A link to a component (#taj-mahal/dome) opens the Anatomy view on it once the model is shown.
+  // A link to a part (#taj-mahal/dome) opens the parts on it once the model is shown.
   anatomy.want(part);
   select(i, instant).then(() => { if (wanted === i && current === i) anatomy.arrive(); });
   setUrl(part ? `${MONUMENTS[i].id}/${part}` : MONUMENTS[i].id, push);
-  document.title = `${MONUMENTS[i].name} · Monuments of India`;
+  document.title = `${MONUMENTS[i].name}, Indian Monuments`;
 }
-function showMap(push = false) {
-  mode = 'map';
+function showHome(push = false) {
+  mode = 'home';
   // A monument still loading is not shown when it arrives.
   wanted = -1;
   firstFrame = false;
   statusEl.hidden = true;
-  stage.classList.add('is-map');
-  items.forEach((el) => el.setAttribute('aria-current', 'false'));
+  setAbout(false);
+  stage.classList.add('is-home');
+  $('home').inert = false;
+  $('chrome').inert = true;
+  showHero(current !== -1 ? current : byId.get('konark-sun-temple'));
   setUrl('', push);
-  document.title = 'Monuments of India';
-  map.render();
+  document.title = 'Indian Monuments';
+  if (map && !$('mapview').hidden) map.render();
 }
 function route() {
   const [id, part = null] = decodeURIComponent(location.hash.slice(1)).split('/');
   const i = byId.get(id);
-  if (i === undefined) showMap();
+  if (i === undefined) showHome();
   else showMonument(i, { instant: current === -1, part });
 }
 addEventListener('popstate', route);
 addEventListener('hashchange', route);
 
-const step = (d) => {
-  const visible = order.filter((i) => matchesFilter(MONUMENTS[i]));
-  const pool = visible.length ? visible : order;
-  const pos = pool.indexOf(current);
-  const next = pos === -1 ? 0 : (pos + d + pool.length) % pool.length;
-  showMonument(pool[next]);
-};
-$('to-map').addEventListener('click', () => showMap(true));
+const step = (d) => { const pos = order.indexOf(wanted === -1 ? current : wanted); showMonument(order[(pos + d + order.length) % order.length]); };
+$('to-home').addEventListener('click', () => showHome(true));
 $('prev').addEventListener('click', () => step(-1));
 $('next').addEventListener('click', () => step(1));
-$('reset').addEventListener('click', () => { home = computeHome(built.get(current)); goView('home'); });
 const rotBtn = $('rotate');
 rotBtn.setAttribute('aria-pressed', String(controls.autoRotate));
 function setAutoRotate(on) {
@@ -1126,10 +1048,10 @@ addEventListener('keydown', (e) => {
   if (mode !== 'monument' || (e.target.closest && e.target.closest('input, textarea'))) return;
   // During a guided tour the arrows and the space bar are the tour's (js/anatomy-ui.js).
   if (anatomy.key(e)) { e.preventDefault(); return; }
-  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); step(1); }
-  if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); step(-1); }
-  // Escape steps back: out of a component, then out of the Anatomy view, then to the map.
-  if (e.key === 'Escape' && !anatomy.back()) showMap(true);
+  if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
+  if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
+  // Escape steps back: out of a panel or a part, then to the names.
+  if (e.key === 'Escape') { if (!$('about').hidden) setAbout(false); else if (!anatomy.back()) showHome(true); }
   // 1 to 9: the camera views, in the order of the view bar.
   if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && views[e.key - 1]) goView(views[e.key - 1].id);
 });
@@ -1204,10 +1126,11 @@ resize();
 // left alone: they have no occlusion pass to pay for.
 const QUALITY = [2, 1.5, 1.25, 1].filter((q) => q <= Math.min(devicePixelRatio, 2) + 1e-6);
 const pace = { last: 0, times: [], skip: 60 };
+let noGrass = false;
 function paceQuality(now) {
   const dt = now - pace.last;
   pace.last = now;
-  if (!fancy || QUALITY.length < 2 || document.hidden) return;
+  if (!fancy || document.hidden) return;
   if (pace.skip > 0) { pace.skip--; return; }
   if (dt > 250) return;
   pace.times.push(dt);
@@ -1218,6 +1141,10 @@ function paceQuality(now) {
   if (median > 25 && at >= 0 && at < QUALITY.length - 1) {
     renderer.setPixelRatio(QUALITY[at + 1]);
     resize();
+    pace.skip = 60;
+  } else if (median > 34) {
+    // Still slow at the lowest sharpness: the occlusion pass goes, then the grass.
+    if (gtao.enabled) gtao.enabled = false; else noGrass = true;
     pace.skip = 60;
   }
 }
@@ -1248,6 +1175,8 @@ function loop(now) {
   // A view from the ground looks up from below its target; the camera stays above the ground.
   if (view.floor !== null && camera.position.y < view.floor) camera.position.y = view.floor;
   fitShadow();
+  { const f = built.get(current); if (f && f.lifelike) f.group.traverse((o) => { if (o.userData.follow) { o.userData.follow(camera); if (noGrass) o.visible = false; } }); }
+  if (skyMaker.busy) { const p = skyMaker.step(detail.low ? 1 : 2); if (p) skyMat.uniforms.pano.value = p.texture; }
   sky.position.copy(camera.position);
   if (mirror) renderReflection();
   composer.render();
@@ -1256,6 +1185,9 @@ function loop(now) {
   if (firstFrame) { firstFrame = false; statusEl.hidden = true; }
 }
 
+// For tools/shoot-hero.mjs.
+window.setHour = (h) => { clock.hour = h; clock.chosen = true; applySun(); showHour(); };
+window.skyReady = () => { if (current === -1) return false; clearTimeout(skyTimer); skyMaker.begin(); let p = null; while (!p) p = skyMaker.step(4); skyMat.uniforms.pano.value = p.texture; return true; };
 route();
 statusEl.hidden = true;
 // Nothing is built while the map shows. The slowest sculpted figures used to be meshed here in

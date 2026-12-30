@@ -46,7 +46,7 @@ const JOBS = {
       const map = new Map(), keep = [], idx = [...r].map((v) => { if (!map.has(v)) { map.set(v, keep.length); keep.push(v); } return map.get(v); }), o = new THREE.BufferGeometry();
       for (const [k, q] of Object.entries(g.attributes)) { const s = q.itemSize, A = new Float32Array(keep.length * s); keep.forEach((v, i) => { for (let c = 0; c < s; c++) A[i * s + c] = q.getComponent(v, c); }); o.setAttribute(k, new THREE.BufferAttribute(A, s)); } o.setIndex(idx); return o; };
     const y = F.yali(0.03), e = F.elephant(0.055), n = F.nandi();
-    return pack([thin(y, 5200, true), thin(y, 1500, true), thin(y, 420, true), thin(e, 9000), thin(e, 1400), thin(n, 9000), thin(n, 1200)]);`,
+    return pack([thin(y, 5200, true), thin(y, 1500, true), thin(y, 420, true), thin(e, 9000), thin(e, 1400), thin(n, 9000), thin(n, 1200)].concat((() => { const s = F.naga(0.032); return [thin(s, 16000), thin(s, 2600), thin(n, 26000)]; })()));`,
   figures: `const F = await import('/tools/bake/figures.js'); return pack(F.FIGURES.map((p) => F.dancerGeo(p, 0.021).clone()));`,
   'figures-low': `const F = await import('/tools/bake/figures.js'); return pack(F.FIGURES.map((p) => F.dancerGeo(p, 0.046).clone()));`,
   beasts: `const A = await import('/js/parts/animals.js'), { M } = await import('/js/helpers.js');

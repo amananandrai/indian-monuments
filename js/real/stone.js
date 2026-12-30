@@ -128,6 +128,10 @@ const PALETTES = {
   granite: { cA: '#8b857b', cB: '#a09a8e', cC: '#978773', cPale: '#b8b2a5', cCrust: '#3d3934', age: [0.42, 0.18, 0.5, 0.8] },
   // Hampi's granite: tawny and rose, gone brown on the ledges.
   hampi: { cA: '#84725f', cB: '#9d8971', cC: '#99785f', cPale: '#b8a78e', cCrust: '#3a322b', age: [0.52, 0.25, 0.55, 0.75] },
+  // Lepakshi's: browner, much rubbed.
+  brown: { cA: '#766a5b', cB: '#8c7e6c', cC: '#846f5a', cPale: '#a59782', cCrust: '#352f29', age: [0.52, 0.24, 0.55, 0.8] },
+  // The red-gold sandstone of the Malaprabha valley.
+  sandstone: { cA: '#84634e', cB: '#9d7b62', cC: '#91624c', cPale: '#b3967a', cCrust: '#392d26', age: [0.5, 0.22, 0.6, 0.8] },
   // The laterite of its core and its court.
   laterite: { cA: '#7a4a35', cB: '#8c5a40', cC: '#6d4433', cPale: '#9a7355', cCrust: '#2c2320', age: [0.75, 0.4, 1.1, 1] },
 };

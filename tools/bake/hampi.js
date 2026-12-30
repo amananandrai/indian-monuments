@@ -35,3 +35,19 @@ const ELEPHANT = () => { const e = elephantSurface(); return blend([[e, 0],
 export const yali = (h) => { const f = YALI(); return bakeCavities(surfaceNets(f, [-0.62, 0, -0.05], [0.62, 4, 1.72], h), f, 0.18, undefined, { wear: 0.25 }); };
 export const elephant = (h) => { const f = ELEPHANT(); return bakeCavities(surfaceNets(f, [-1.65, -0.02, -2.4], [1.65, 4.05, 3.4], h), f, 0.5, undefined, { wear: 0.3 }); };
 export const nandi = () => nandiGeometry();
+// Lepakshi's Nagalinga: three coils of a serpent, about 4 high, its seven hoods spread over the place of
+// the linga (which is set in separately, of black stone); it faces +z.
+import { turn } from '/js/sdf.js';
+export const naga = (h) => {
+  const hoods = [], heads = [];
+  for (let k = 0; k < 7; k++) {
+    const a = (k - 3) * 0.37, big = 1 - Math.abs(k - 3) * 0.05, R = 1.02, cx = Math.sin(a) * R, cy = 2.72 + Math.cos(a) * 0.98, cz = -0.62 + 0.1 * Math.cos(a), tilt = (f) => turn(f, 'z', -a, [cx, cy, cz]);
+    hoods.push([tilt(E([cx, cy - 0.12, cz], [0.3 * big, 0.52 * big, 0.1])), 0.05], [tilt(chain([[cx - 0.24, cy - 0.42, cz + 0.02, 0.045], [cx - 0.3, cy - 0.08, cz + 0.05, 0.05], [cx - 0.17, cy + 0.26, cz + 0.1, 0.05], [cx, cy + 0.36, cz + 0.14, 0.05], [cx + 0.17, cy + 0.26, cz + 0.1, 0.05], [cx + 0.3, cy - 0.08, cz + 0.05, 0.05], [cx + 0.24, cy - 0.42, cz + 0.02, 0.045]], 0.02)), 0.02]);
+    heads.push([tilt(E([cx, cy + 0.2, cz + 0.17], [0.13, 0.15, 0.15])), 0.04], [tilt(E([cx, cy + 0.13, cz + 0.29], [0.085, 0.07, 0.1])), 0.03], ...[-1, 1].map((s) => [tilt(sphere([cx + s * 0.075, cy + 0.24, cz + 0.28], 0.032)), 0.006]), [tilt(E([cx, cy + 0.42, cz + 0.15], [0.05, 0.09, 0.05])), 0.02]);
+    for (const d of [0.05, 0.19, 0.33, 0.47]) heads.push([tilt(E([cx, cy - d, cz + 0.095], [0.13, 0.032, 0.03])), 0.02]); // the plates of its throat
+  }
+  const coil = (y, R, r) => (x, yy, z) => { const q = Math.hypot(x, z) - R, a = Math.atan2(x, z); void a; return Math.hypot(q, yy - y) - r; };
+  let f = blend([[coil(0.42, 1.2, 0.4), 0], [coil(1.02, 1.06, 0.36), 0.03], [coil(1.56, 0.92, 0.32), 0.03], [E([0, 0.8, 0], [0.95, 1.0, 0.95]), 0.04],
+    [chain([[0.72, 1.6, -0.55, 0.3], [0.25, 1.85, -0.86, 0.32], [0, 2.3, -0.88, 0.34], [0, 2.7, -0.76, 0.34]], 0.08), 0.12], [E([0, 2.62, -0.74], [0.95, 0.62, 0.14]), 0.12], [E([0, 3.05, -0.64], [0.98, 0.72, 0.1]), 0.1], ...hoods, ...heads]);
+  return bakeCavities(surfaceNets(f, [-1.75, 0, -1.7], [1.75, 4.35, 1.75], h), f, 0.22, undefined, { wear: 0.25 });
+};

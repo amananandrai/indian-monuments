@@ -4,7 +4,8 @@ import { waterTime, groundShade, SHADE_SPAN } from '../surface.js';
 
 // The ground of a site: turf, bare sandy soil and trodden paths, mixed by a plan drawn in metres on a
 // canvas (red: path, green: bare soil, blue: stone paving), and the blades of grass near the viewer.
-export async function siteGround({ half, plan, res = 2048 }) {
+// centre: where the plan's middle lies; lush: how green the turf is kept (0 to 1).
+export async function siteGround({ half, plan, res = 2048, centre = [0, 0], lush = 0, soilTint = '#ffffff', stone = '#ffffff' }) {
   const c = document.createElement('canvas'); c.width = c.height = res;
   const x = c.getContext('2d'), k = res / (2 * half);
   x.fillStyle = '#000'; x.fillRect(0, 0, res, res);
@@ -13,20 +14,20 @@ export async function siteGround({ half, plan, res = 2048 }) {
   plan(x);
   const mask = new THREE.CanvasTexture(c); mask.flipY = false; mask.colorSpace = THREE.NoColorSpace; mask.anisotropy = 8;
   const [turf, soil, soilN] = await Promise.all([loadTex('turf.webp', { colour: true }), loadTex('soil.webp', { colour: true }), loadTex('soil-n.webp')]);
-  const U = { tMask: { value: mask }, tTurf: { value: turf }, tSoil: { value: soil }, tSoilN: { value: soilN }, uHalf: { value: half }, sShadeMap: groundShade.map, sShadeBox: groundShade.box, sShadeOn: groundShade.on };
+  const U = { tMask: { value: mask }, tTurf: { value: turf }, tSoil: { value: soil }, tSoilN: { value: soilN }, uHalf: { value: half }, uMid: { value: new THREE.Vector2(...centre) }, uLush: { value: lush }, uSoil: { value: new THREE.Color(soilTint) }, uStone: { value: new THREE.Color(stone) }, sShadeMap: groundShade.map, sShadeBox: groundShade.box, sShadeOn: groundShade.on };
   const m = new THREE.MeshStandardMaterial({ roughness: 1 }); m.userData.surface = 'real';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <project_vertex>', '#include <project_vertex>\n vP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vP; uniform sampler2D tMask, tTurf, tSoil, tSoilN, sShadeMap; uniform vec4 sShadeBox; uniform float sShadeOn, uHalf; vec3 gN;
+varying vec3 vP; uniform sampler2D tMask, tTurf, tSoil, tSoilN, sShadeMap; uniform vec4 sShadeBox; uniform float sShadeOn, uHalf, uLush; uniform vec2 uMid; uniform vec3 uSoil, uStone; vec3 gN;
 ${GLSL_NOISE}`)
       .replace('#include <color_fragment>', `
   vec2 p = vP.xz; float px = length(fwidth(p)), near = 1.0 - smoothstep(0.02, 0.14, px);
   float e = (rN(vec3(p * 1.3, 1.0)) - 0.5) * 0.9 + (rN(vec3(p * 5.0, 2.0)) - 0.5) * 0.45, big = rF(vec3(p * 0.021, 4.0)), med = rF(vec3(p * 0.16, 8.0));
-  vec3 mk = texture2D(tMask, (p + vec2(e, e * 0.7) * 0.8) / (2.0 * uHalf) + 0.5).rgb; float ins = step(max(abs(p.x), abs(p.y)), uHalf - 1.0); mk *= ins;
+  vec2 pm = p - uMid; vec3 mk = texture2D(tMask, (pm + vec2(e, e * 0.7) * mix(0.8, 0.12, step(0.01, uLush))) / (2.0 * uHalf) + 0.5).rgb; float ins = step(max(abs(pm.x), abs(pm.y)), uHalf - 1.0); mk *= ins;
   float path = smoothstep(0.35, 0.65, mk.r + e * 0.25), bare = smoothstep(0.42, 0.72, mk.g + (med - 0.5) * 0.9 + e * 0.12), pave = smoothstep(0.4, 0.6, mk.b);
-  bare = max(bare, smoothstep(0.66, 0.8, med * 0.7 + big * 0.4) * 0.8);
+  bare = max(bare, smoothstep(0.66, 0.8, med * 0.7 + big * 0.4) * 0.8 * (1.0 - uLush));
   mat2 ro = mat2(0.8, 0.6, -0.6, 0.8);
   vec3 t1 = texture2D(tTurf, p * 0.31).rgb, t2 = texture2D(tTurf, ro * p * 0.083).rgb, s1 = texture2D(tSoil, p * 0.36).rgb, s2 = texture2D(tSoil, ro * p * 0.09).rgb;
   float tl = dot(t1 * 0.6 + t2 * 0.4, vec3(0.333)) / 0.058, sl = dot(s1 * 0.6 + s2 * 0.4, vec3(0.333)) / 0.05;
@@ -34,12 +35,13 @@ ${GLSL_NOISE}`)
   green *= mix(1.0, clamp(tl, 0.3, 2.0), 0.75);
   vec3 sand = mix(vec3(0.36, 0.265, 0.17), vec3(0.45, 0.35, 0.235), med) * mix(1.0, clamp(sl, 0.4, 1.7), 0.42);
   // Beyond the park, fields and scrub in broad patches.
-  float dist = length(p); vec3 field = mix(green * 0.9, mix(sand * 0.75, vec3(0.2, 0.2, 0.07), 0.5), smoothstep(0.35, 0.7, rF(vec3(p * 0.006, 2.0))));
+  green = mix(green, vec3(0.085, 0.125, 0.03) * mix(1.0, clamp(tl, 0.5, 1.6), 0.6) * (0.85 + 0.3 * med), uLush * ins); sand *= uSoil;
+  float dist = length(pm); vec3 field = mix(green * 0.9, mix(sand * 0.75, vec3(0.2, 0.2, 0.07), 0.5), smoothstep(0.35, 0.7, rF(vec3(p * 0.006, 2.0))));
   green = mix(green, field, smoothstep(uHalf * 0.8, uHalf * 1.3, dist));
   vec3 c = mix(green, sand * 0.86, bare); c = mix(c, sand * 1.04, path);
   // Laterite and sandstone flags.
   vec2 fl = p / vec2(0.9, 0.6); fl.x += 0.5 * mod(floor(fl.y), 2.0); vec2 ff = fract(fl); float jt = 1.0 - smoothstep(0.02, 0.06, min(min(ff.x, 1.0 - ff.x) * 0.9, min(ff.y, 1.0 - ff.y) * 0.6) + e * 0.02), th = rH(vec3(floor(fl), 2.0));
-  vec3 flag = mix(vec3(0.27, 0.2, 0.15), vec3(0.36, 0.29, 0.22), th) * (0.75 + 0.5 * med) * mix(1.0, clamp(sl, 0.5, 1.5), 0.35); flag = mix(flag, mix(green, sand, 0.6) * 0.7, jt * near);
+  vec3 flag = mix(vec3(0.27, 0.2, 0.15), vec3(0.36, 0.29, 0.22), th) * (0.75 + 0.5 * med) * mix(1.0, clamp(sl, 0.5, 1.5), 0.35) * uStone; flag = mix(flag, mix(green, sand, 0.6) * 0.7, jt * near);
   c = mix(c, flag, pave);
   if (sShadeOn > 0.5) { vec2 su = vec2((p.x - sShadeBox.x) / sShadeBox.z, 1.0 - (p.y - sShadeBox.y) / sShadeBox.w); if (su.x > 0.0 && su.x < 1.0 && su.y > 0.0 && su.y < 1.0) c *= 1.0 - 0.45 * smoothstep(0.03, 0.4, max(textureLod(sShadeMap, su, 3.0).r, 0.7 * textureLod(sShadeMap, su, 5.0).r)); }
   diffuseColor.rgb = c;
@@ -52,14 +54,16 @@ ${GLSL_NOISE}`)
   const rings = [0, half * 0.5, half, half * 2, half * 5, half * 14, half * 45], N = 96, pos = [0, 0, 0], idx = [];
   for (let r = 1; r < rings.length; r++) for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2; pos.push(Math.cos(a) * rings[r], 0, Math.sin(a) * rings[r]); }
   for (let i = 0; i < N; i++) { const j = (i + 1) % N; idx.push(0, 1 + j, 1 + i); for (let r = 1; r + 1 < rings.length; r++) { const a = 1 + (r - 1) * N, b = a + N; idx.push(a + i, a + j, b + i, a + j, b + j, b + i); } }
+  for (let i = 0; i < pos.length; i += 3) { pos[i] += centre[0]; pos[i + 2] += centre[1]; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
   const o = new THREE.Mesh(g, m); o.receiveShadow = true; o.userData.dressing = true;
-  return { mesh: o, mask, half };
+  Object.assign(m, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 8 });
+  return { mesh: o, mask, half, centre, lush };
 }
 
 // Blades of grass on the turf round the viewer: a square field of tufts that moves with the camera a
 // cell at a time, so it is always underfoot and never pops; thinned and lowered to nothing at its rim.
-export function grass({ mask, half }, { n = 230, cell = 0.2, blades = 6, h = 0.085 } = {}) {
+export function grass({ mask, half, centre = [0, 0], lush = 0 }, { n = 230, cell = 0.2, blades = 6, h = 0.085 } = {}) {
   const P = [], C = [], I = [];
   let sd = 5; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   for (let b = 0; b < blades; b++) {
@@ -70,26 +74,27 @@ export function grass({ mask, half }, { n = 230, cell = 0.2, blades = 6, h = 0.0
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('bl', new THREE.Float32BufferAttribute(C, 2)); g.setIndex(I);
   const ij = new Float32Array(n * n * 2); for (let i = 0; i < n * n; i++) { ij[i * 2] = i % n; ij[i * 2 + 1] = Math.floor(i / n); }
   g.setAttribute('ij', new THREE.InstancedBufferAttribute(ij, 2)); g.instanceCount = n * n;
-  const U = { uC: { value: new THREE.Vector2() }, uT: waterTime, tMask: { value: mask }, uHalf: { value: half } };
+  const U = { uC: { value: new THREE.Vector2() }, uT: waterTime, tMask: { value: mask }, uHalf: { value: half }, uMid: { value: new THREE.Vector2(...centre) }, uLush: { value: lush } };
   const m = new THREE.MeshStandardMaterial({ roughness: 1, side: THREE.DoubleSide, envMapIntensity: 0.8 }); m.userData.surface = 'real';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-attribute vec2 ij, bl; uniform vec2 uC; uniform float uT, uHalf; uniform sampler2D tMask; varying vec2 vB; varying vec2 vW; varying float vT;
+attribute vec2 ij, bl; uniform vec2 uC, uMid; uniform float uT, uHalf, uLush; uniform sampler2D tMask; varying vec2 vB; varying vec2 vW; varying float vT;
 ${GLSL_NOISE}`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
       .replace('#include <begin_vertex>', `
   float N = ${n}.0, CE = ${cell.toFixed(3)}; vec2 base = floor(uC / CE), id = base + mod(ij - base, N) - N * 0.5; 
   id = ij + N * floor((base - ij) / N + 0.5);
   vec2 o = (id + vec2(rH(vec3(id, 1.0)), rH(vec3(id, 2.0)))) * CE; float dd = length(o - uC) / (N * 0.5 * CE);
-  vec3 mk = texture2D(tMask, o / (2.0 * uHalf) + 0.5).rgb; float med = rF(vec3(o * 0.16, 8.0)), big = rF(vec3(o * 0.021, 4.0));
-  float bare = max(max(mk.r, mk.b) * 1.4, max(smoothstep(0.42, 0.72, mk.g + (med - 0.5) * 0.9), smoothstep(0.66, 0.8, med * 0.7 + big * 0.4)));
+  vec3 mk = texture2D(tMask, (o - uMid) / (2.0 * uHalf) + 0.5).rgb; float med = rF(vec3(o * 0.16, 8.0)), big = rF(vec3(o * 0.021, 4.0));
+  float bare = max(max(mk.r, mk.b) * 1.4, max(smoothstep(0.42, 0.72, mk.g + (med - 0.5) * 0.9), smoothstep(0.66, 0.8, med * 0.7 + big * 0.4) * (1.0 - uLush)));
+  if (max(abs(o.x - uMid.x), abs(o.y - uMid.y)) > uHalf - 1.0) bare = 1.0;
   float k = step(bare, rH(vec3(id, 5.0)) * 0.75 + 0.05) * (1.0 - smoothstep(0.55, 1.0, dd + 0.25 * (rH(vec3(id, 7.0)) - 0.5)));
   float tall = ${h.toFixed(3)} * (0.7 + 0.9 * med * med + 1.6 * step(0.985, rH(vec3(id, 9.0)))) * k;
   float an = rH(vec3(id, 3.0)) * 6.28; mat2 ro = mat2(cos(an), sin(an), -sin(an), cos(an));
   vec2 q = ro * position.xz * step(0.01, k);
   float gu = sin(uT * 1.6 + o.x * 0.35 + o.y * 0.22) * 0.5 + 0.5; q += vec2(0.8, 0.5) * bl.x * bl.x * tall * (0.12 + 0.35 * gu);
-  vec3 transformed = vec3(o.x + q.x, position.y * tall, o.y + q.y); vB = bl; vW = o; vT = med * 0.4 + big * 0.6;`);
+  vec3 transformed = vec3(o.x + q.x, position.y * tall, o.y + q.y); vB = bl; vW = o; vT = mix(med * 0.4 + big * 0.6, 0.12, uLush);`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vB; varying vec2 vW; varying float vT;')
       .replace('#include <color_fragment>', `vec3 gc = mix(vec3(0.115, 0.145, 0.034), vec3(0.235, 0.22, 0.078), smoothstep(0.3, 0.72, vT)); gc = mix(gc, vec3(0.33, 0.27, 0.13), step(0.86, vB.y) * 0.8);
   diffuseColor.rgb = gc * mix(0.42, 1.35, vB.x) * (0.8 + 0.4 * vB.y);`)

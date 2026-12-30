@@ -3,13 +3,13 @@
 //   node bake/bake-reliefs.mjs <outdir> && python3 bake/reliefs.py <outdir>
 import fs from 'node:fs';
 import { openPage } from '../lib/browser.mjs';
-const out = process.argv[2];
+const out = process.argv[2], mod = process.argv[3] || '/tools/bake/reliefs.js';
 fs.mkdirSync(out, { recursive: true });
 const page = await openPage({ gl: true });
-const names = await page.run(`return Object.keys((await import('/tools/bake/reliefs.js')).TILES);`);
-for (const n of [...names, 'wheel']) {
+const names = await page.run(`return Object.keys((await import(args.mod)).TILES);`, { mod });
+for (const n of [...names, ...(process.argv[3] ? [] : ['wheel'])]) {
   const b64 = await page.run(`
-    const THREE = await import('three'), R = await import('/tools/bake/reliefs.js');
+    const THREE = await import('three'), R = await import(args.mod);
     const wheel = args.n === 'wheel', W = 2048, H = wheel ? 2048 : 1024;
     const scene = new THREE.Scene(), g = new THREE.Group();
     (wheel ? R.wheel() : R.TILES[args.n]()).forEach((o) => g.add(o));
@@ -27,7 +27,7 @@ for (const n of [...names, 'wheel']) {
     for (let i = 0; i < o.length; i++) o[i] = Math.max(0, px[i * 4]);
     rt.dispose(); r.setRenderTarget(null);
     const u = new Uint8Array(o.buffer); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768));
-    return btoa(s);`, { n });
+    return btoa(s);`, { n, mod });
   fs.writeFileSync(`${out}/${n}.f32`, Buffer.from(b64, 'base64'));
   console.log(n);
 }

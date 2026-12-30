@@ -52,11 +52,15 @@ bastion counts as a piece). Links open the model on the live site.
 
 ## The lifelike redesign
 
-Konark is the first monument rebuilt in the new manner; the other nineteen have the new light and sky
-and still their plainer models.
+Konark, the Taj Mahal and the Red Fort are rebuilt in the new manner; the other seventeen have the new
+light and sky and still their plainer models.
 
 - **Carving:** friezes, wheels, animals and dancers are sculpted as fields and baked to maps and
   compact meshes (`tools/bake`), then laid on masonry that weathers by position: crust, lichen, damp.
+- **Mughal stone:** polished marble and red sandstone laid in slabs (`js/real/dressed.js`), with inlay, screens,
+  net vaults and the inscription drawn and baked by `tools/bake/bake-mughal.mjs`; arches, half-domed recesses,
+  onion domes and kiosks come from one kit (`js/real/mughal.js`). The inscription is the opening of Surah
+  Ya-Sin in a modern type (Amiri), not a copy of Amanat Khan's hand.
 - **Light:** the sun stands where it does at the monument's latitude at the hour chosen on the arc, and
   the sky, its clouds, the haze and the exposure follow from it.
 - **Setting:** trees with photographed leaves, coconut palms built leaflet by leaflet, turf in blades.

@@ -43,6 +43,7 @@ function leafMaterial(map, { tint = '#ffffff', through = 0.55, round = 0.65, win
   diffuseColor.rgb *= 0.55 + 0.45 * smoothstep(0.05, 0.42, length(vO.xz) + max(0.0, vO.y - 0.62) * 0.9);`)
       // Sunlight through the leaves, seen from their shaded side.
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  reflectedLight.directSpecular *= 0.08; reflectedLight.indirectSpecular *= 0.25;
   #if NUM_DIR_LIGHTS > 0
   { vec3 Ld = directionalLights[0].direction; float bk = pow(max(0.0, dot(normalize(vViewPosition), -Ld)), 2.0) * 0.8 + 0.25 * max(0.0, dot(-normal, Ld));
     float shd = clamp(dot(reflectedLight.directDiffuse, vec3(1.0)) * 4.0 + 0.35, 0.0, 1.0);
@@ -164,7 +165,8 @@ export function farWoods(renderer, kit, places, tones = {}) {
       .replace('#include <begin_vertex>', 'vec3 transformed = at4.xyz + (rt * position.x * (kd.y > 0.5 ? 1.0 : -1.0) + vec3(0, 1, 0) * (position.y - 0.01)) * at4.w; vU = vec2(position.x / 1.1 + 0.5, (position.y + 0.03) / 1.1); vK = kd.x; vS = kd.y;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tT; varying vec2 vU; varying float vK; varying float vS;')
       .replace('#include <map_fragment>', 'vec4 tc = texture2D(tT, vec2((vK + clamp(vU.x, 0.004, 0.996)) / 4.0, vU.y)); diffuseColor = vec4(tc.rgb / max(tc.a, 0.3) * (0.62 + 0.45 * vS) * mix(vec3(0.95, 0.9, 0.8), vec3(1.08, 1.0, 0.72), fract(vS * 7.0)) * mix(0.5, 1.05, smoothstep(0.05, 0.6, vU.y)), tc.a);')
-      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal); ');
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal); ')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directSpecular *= 0.0; reflectedLight.indirectSpecular *= 0.2;');
   };
   const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1.1, 1.1).translate(0, 0.52, 0), R = rng(12);
   g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('normal', q.attributes.normal); g.setAttribute('uv', q.attributes.uv);

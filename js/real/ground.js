@@ -46,7 +46,8 @@ ${GLSL_NOISE}`)
   vec3 sn = texture2D(tSoilN, p * 0.36).rgb * 2.0 - 1.0; float g = (1.0 - max(path, max(bare, pave)));
   gN = normalize(vec3(sn.x * 0.9, 1.0, -sn.y * 0.9) + vec3(e * 0.25, 0.0, -e * 0.2) * g);
   gN = normalize(mix(vec3(0, 1, 0), gN, near * 0.85 + 0.1));`)
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);');
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directSpecular *= 0.2; reflectedLight.indirectSpecular *= 0.4;');
   };
   const rings = [0, half * 0.5, half, half * 2, half * 5, half * 14, half * 45], N = 96, pos = [0, 0, 0], idx = [];
   for (let r = 1; r < rings.length; r++) for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2; pos.push(Math.cos(a) * rings[r], 0, Math.sin(a) * rings[r]); }
@@ -92,7 +93,8 @@ ${GLSL_NOISE}`)
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vB; varying vec2 vW; varying float vT;')
       .replace('#include <color_fragment>', `vec3 gc = mix(vec3(0.115, 0.145, 0.034), vec3(0.235, 0.22, 0.078), smoothstep(0.3, 0.72, vT)); gc = mix(gc, vec3(0.33, 0.27, 0.13), step(0.86, vB.y) * 0.8);
   diffuseColor.rgb = gc * mix(0.42, 1.35, vB.x) * (0.8 + 0.4 * vB.y);`)
-      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);');
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directSpecular *= 0.05; reflectedLight.indirectSpecular *= 0.2;');
   };
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.receiveShadow = true; o.castShadow = false; o.userData.dressing = o.userData.noAO = true;
   o.userData.follow = (cam) => { o.visible = cam.position.y < 26; U.uC.value.set(cam.position.x, cam.position.z).addScaledVector(new THREE.Vector2(-cam.matrixWorld.elements[8], -cam.matrixWorld.elements[10]).normalize(), n * cell * 0.3); };

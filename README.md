@@ -54,9 +54,9 @@ bastion counts as a piece). Links open the model on the live site.
 
 Konark, the Taj Mahal, the Red Fort, the Meenakshi Temple, the Victoria Memorial, the Vittala and
 Virupaksha temples at Hampi, Lepakshi, Pattadakal, the Lingaraja, Trimbakeshwar, Kashi Vishwanath,
-Dwarkadhish, Bhimashankar and Nageshwar, the forts of Chittorgarh and Kumbhalgarh, and La Martinière, are rebuilt in the new
+Dwarkadhish, Bhimashankar and Nageshwar, the forts of Chittorgarh and Kumbhalgarh, La Martinière and Mumbai's Terminal 2, are rebuilt in the new
 manner, and the Gateway of India, India Gate, Charminar, the Sanchi Stupa and the Ram Mandir were added in it;
-the other two have the new light and sky and still their plainer models.
+Adiyogi alone has the new light and sky and still its plainer model.
 
 - **Carving:** friezes, wheels, animals and dancers are sculpted as fields and baked to maps and
   compact meshes (`tools/bake`), then laid on masonry that weathers by position: crust, lichen, damp.
@@ -77,6 +77,9 @@ the other two have the new light and sky and still their plainer models.
 - **The great Shiva of Nageshwar:** sculpted and painted from photographs of the statue
   (`tools/bake/shiva.js`, `js/real/statue.js`).
 - **Painted walls, lettering and pierced screens** (`js/real/house.js`), used for Charminar, India Gate and the Gateway.
+- **Terminal 2's ceiling:** thirty columns whose lattice opens into some nine thousand coffers, laid out from the architects'
+  drawing of one bay (`js/real/coffers.js`), with glass walls, panels and pavements to match (`js/real/modern.js`), and plain
+  aircraft and cars (`js/real/vehicles.js`).
 - **Towns:** monuments that stand in a town have plain houses round them, not trees (`js/real/city.js`).
 - **Light:** the sun stands where it does at the monument's latitude at the hour chosen on the arc, and
   the sky, its clouds, the haze and the exposure follow from it.

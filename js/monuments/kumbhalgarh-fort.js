@@ -1,112 +1,119 @@
 import * as THREE from 'three';
-import { part } from '../anatomy.js';
-import { mat, box, cyl, at, inst, unitBox, unitCyl, photo } from '../helpers.js';
-import { fortGate, rampart, bastionCrowns } from '../parts/forts.js';
-import { heightField, rough, smooth, fbm, ridged, ridges, COUNTRY } from '../parts/terrain.js';
+import { tag } from '../anatomy.js';
+import { flag, M, at } from '../helpers.js';
 import { detail } from '../detail.js';
-import { addDetails } from '../details/kumbhalgarh-fort.js';
+import { stoneMaterials, RELIEF as C } from '../real/stone.js';
+import { Masonry, rathaPlan } from '../real/masonry.js';
+import { paintedMaterials, Towers, loadDeities } from '../real/stucco.js';
+import { Kalinga, miniRekha, porchPillar, FACES4, box4 } from '../real/kalinga.js';
+import { Mughal, cusped } from '../real/mughal.js';
+import { dressSmooth, soffit } from '../real/house.js';
+import { Fort, merlonGeometry, jharokha, kiosk, screen, archWindow, gatehouse, nagara, porch, eaves, pilaster } from '../real/fort.js';
+import { addDetails, land, roadAt, PATH, TOP, VEDI, NEEL, SHRINES, SITE } from '../details/kumbhalgarh-fort.js';
 
-// Kumbhalgarh's yellow-grey stone, laid in lime; and the darker courses and copings.
-export const STONE = photo(mat('#b9a98a', 0.9), 'rubble');
-export const TRIM = photo(mat('#9a8b6f', 0.92), 'rubble');
+// Kumbhalgarh: the citadel on its peak, with Rana Fateh Singh's Badal Mahal (the Cloud Palace) over the older
+// walls of Rana Kumbha, the gate called Ram Pol at its foot, and a circuit of the great wall over the ridges,
+// drawn after photographs. Buildings and walls are at about their true size; the hill is lower and the circuit
+// far shorter than they are. North is -z, east +x; the ground at Ram Pol is y = 0. Metres.
+const PI = Math.PI, E = PI / 2;
+const oct = (r) => { const q = r * Math.tan(PI / 8); return [[-q, r], [q, r], [r, q], [r, -q], [q, -r], [-q, -r], [-r, -q], [-r, q]]; };
 
-// Kumbhalgarh on its ridge of the Aravallis, compressed: the real wall runs 36 km over the hills
-// round a valley of temples, with Kartargarh, the citadel, on the highest peak in the middle, 1,100 m
-// above the sea and some 200 m above the valley. Here the wall runs round a loop about 500 m across,
-// along a crest of hills (its height at angle a: crestH), dipping to a saddle at the front (+z) where
-// the Ram Pol stands; the citadel's peak rises H above the plain, its top a little plateau R0 wide.
-export const H = 130, R0 = 30;
-// The loop's radius at angle a (a = atan2(z, x); a = π/2 is +z, the front).
-export const loopR = (a) => 240 * (1 + 0.1 * Math.sin(2 * a + 0.5) + 0.06 * Math.sin(3 * a + 1.3));
-const front = (a) => { const t = ((a - Math.PI / 2 + Math.PI * 3) % (Math.PI * 2)) - Math.PI; return Math.exp(-(t * t) / 0.12); };
-export const crestH = (a) => (72 + 26 * Math.sin(3 * a + 0.7) + 12 * Math.sin(5 * a)) * (1 - 0.7 * front(a));
+export async function buildKumbhalgarh() {
+  const low = detail.low, [S, P, geos] = await Promise.all([stoneMaterials({ parallax: !low }), paintedMaterials(), loadDeities()]);
+  const g = new THREE.Group(), f = new THREE.Group(); g.add(f); const part = (o, key, to = f) => { if (key && key !== 'null') tag(o, key, { keep: true }); to.add(o); return o; };
+  const worn = (b, m) => { const o = b.mesh(m); dressSmooth(o.geometry); return o; }, set = (m) => { const T = new Towers({ ...P, plain: m, plainPiece: m }, geos); return { T, K: new Kalinga({ T, low }), m }; };
+  const Y = set(S.badal), G = set(S.vedi), Q = set(S.kumbhal), R0 = set(S.rose), L0 = set(S.cream), W = new Fort({ low, ground: land });
+  // Merlons along the top of a wall from (x0, z0) to (x1, z1), its outer face on the right going along.
+  const row = (K, key, x0, z0, x1, z1, y, w = 0.9, h = 1.1, inset = 0.2) => { const l = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(l / (w * 1.04))), ry = Math.atan2(-(z1 - z0), x1 - x0), u = Math.sin(ry) * -inset, v = Math.cos(ry) * -inset; for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; K.put('merlon', key, x0 + (x1 - x0) * t + u, y, z0 + (z1 - z0) * t + v, [w, h, w * 0.9], ry); } };
+  const rows = (K, key, x, z, pl, y, w, h, skip = []) => pl.forEach(([a, c], i) => { if (skip.includes(i)) return; const [d, e] = pl[(i + 1) % pl.length]; row(K, key, x + a, z + c, x + d, z + e, y, w, h); });
 
-// The citadel's peak: a level top R0 across, falling in steep slopes to the valley floor.
-const peak = (r) => (r < R0 ? H : H * (1 - smooth(R0, 175, r)) ** 1.25);
-// The ground's height at (x, z): the peak, the valley floor inside the loop, the crest the wall
-// runs along, and beyond it the outer ranges of the Aravallis, lower in front where the road comes up.
-export function hill(x, z) {
-  const r = Math.hypot(x, z), a = Math.atan2(z, x), d = r - loopR(a);
-  const floor = 26 + 6 * fbm(x, z, { scale: 0.01, octaves: 3 });
-  const crest = crestH(a) * Math.exp(-((d / (d < 0 ? 75 : 60)) ** 2)) + rough(x, z, 2.5, 0.8);
-  const outer = (35 + 75 * ridged(x, z, { scale: 0.004, octaves: 4 })) * smooth(70, 300, d) * (1 - 0.65 * front(a) * smooth(500, 260, z));
-  const plain = 10 * smooth(-40, 120, d) * (1 - front(a));
-  // The peak's flanks are cut by spurs and gullies; its top and the rings of wall round it stay level.
-  const spurs = (22 * fbm(x, z, { scale: 0.016, octaves: 4 }) + 18 * ridged(x, z, { scale: 0.011, octaves: 3 }) - 8) * smooth(68, 100, r) * smooth(200, 140, r);
-  return Math.max(peak(r) + rough(x * 0.7, z * 0.7, 1.2, 1) + spurs, crest, outer, d < 0 ? floor : plain + 4) - 0.3;
+  /* ---------- Badal Mahal: yellow, a domed eight-sided tower at one end of a long block ---------- */
+  { const b = new Mughal(), K = Y.K, key = 'badal', y0 = TOP - 17, F1 = TOP + 5.4, F2 = F1 + 5.4, F3 = F2 + 5.2;
+    b.worn = 0.03;
+    // One lift of wall over `pl`: bands, an eave, and windows at the middle of the sides wanted.
+    const body = (x, z, pl, a, c, { band = true, eave = true, out = 0.95 } = {}) => { b.at(x, 0, z).loft(pl, [{ y: a, o: 0 }, ...(band ? [{ y: a + 0.05, o: 0 }, { y: a + 0.06, o: 0.08 }, { y: a + 0.5, o: 0.08 }, { y: a + 0.52, o: 0 }, { y: a + 1.0, o: 0 }, { y: a + 1.02, o: 0.1 }, { y: a + 1.2, o: 0.1 }, { y: a + 1.22, o: 0 }] : []), ...(eave ? [{ y: c - 0.7, o: 0 }, { y: c - 0.68, o: 0.12, r: { l: C.petals } }, { y: c - 0.35, o: 0.16 }, { y: c - 0.42, o: out }, { y: c - 0.32, o: out + 0.03 }, { y: c - 0.02, o: 0.14 }] : []), { y: c, o: 0 }]); };
+    const tx = -36, tz = 9.5, O = oct(5.2), A = [[-8.5, 8], [21, 8], [21, -9], [-8.5, -9]], ax = -28, az = 1; // (block A, from the tower to x = -7)
+    for (const [x, z, pl, e] of [[tx, tz, O, 1.0], [ax, az, A, 0.85]]) { body(x, z, pl, y0, F1, { band: false, out: e }); body(x, z, pl, F1, F2, { out: e }); body(x, z, pl, F2, F3, { out: e }); b.at(x, 0, z).loft(pl, [{ y: F3, o: 0.02 }, { y: F3 + 0.1, o: 0.12, r: { l: C.petals } }, { y: F3 + 0.55, o: 0.12 }, { y: F3 + 0.57, o: 0.02 }, { y: F3 + 1.35, o: 0.02 }, { y: F3 + 1.4, o: 0.12 }, { y: F3 + 1.55, o: 0.12 }, { y: F3 + 1.55, o: -0.3 }, { y: F3 + 0.3, o: -0.3 }]); }
+    // The ribbed dome in its ring of petals.
+    b.at().turned([[4.75, F3 + 1.3], [4.75, F3 + 1.9], [4.55, F3 + 1.95]], { x: tx, z: tz, seg: 32 }).turned([[4.55, F3 + 1.9, 1], [4.75, F3 + 2.7, 1], [4.72, F3 + 3.6, 1], [4.4, F3 + 4.7, 1], [3.7, F3 + 5.8, 1], [2.75, F3 + 6.6, 1], [1.9, F3 + 7.0, 0.7]], { x: tx, z: tz, seg: low ? 72 : 192, ribs: 24, amp: 0.055 }).turned([[1.9, F3 + 6.95], [2.35, F3 + 7.15], [2.2, F3 + 7.4], [1.2, F3 + 7.6], [0.8, F3 + 7.9], [0.95, F3 + 8.2], [0.55, F3 + 8.5], [0.5, F3 + 9.6], [0.75, F3 + 9.8], [0.6, F3 + 10.1], [0.25, F3 + 10.3], [0.4, F3 + 10.7], [0.12, F3 + 11.1], [0, F3 + 12]], { x: tx, z: tz, seg: low ? 14 : 32 }); for (let i = 0; i < 24; i++) { const a = i / 24 * 2 * PI; K.put('merlon', key, tx + Math.sin(a) * 2.25, F3 + 7.1, tz + Math.cos(a) * 2.25, [0.55, 0.75, 0.5], a); }
+    const win = (x, y, z, ry, s = 1.25) => K.put('win', key, x, y, z, s, ry); for (let i = 0; i < 8; i++) { const a = -i * PI / 4, u = Math.sin(a), v = Math.cos(a); for (const y of [F1 + 1.7, F2 + 1.7]) { if (i % 2 === 0) win(tx + u * 5.2, y, tz + v * 5.2, a); else { b.at(tx + u * 5.2, y - 0.1, tz + v * 5.2, a).frame(-0.95, 0.95, 0, 2.5, 0.14, 0.06); } } b.at(tx + u * 5.2, F1 - 6.2, tz + v * 5.2, a).frame(-1.35, 1.35, 0, 4.4, 0.16, 0.07); }
+    for (const y of [F1 + 1.7, F2 + 1.7]) { for (const x of [-28.6, -24, -18.5, -13, -9]) win(x, y, az + 8, 0); for (const z of [5, 0, -5]) win(-7, y, z, E); for (const x of [-34, -28, -22, -16, -10]) win(x, y, az - 9, PI); }
+    // The women's court: a lower wall with broad merlons, and the eight-sided room at its corner.
+    const c1 = F1 + 1.6; b.at(2, y0, 6.4).block(20, c1 - y0, 1.4).block(20.2, 0.3, 1.7, 0, c1 - y0 - 0.9, 0); row(K, key, -7, 7.1, 11, 7.1, c1, 1.25, 1.5); const O2 = oct(4.6), bx = 14, bz = 6.5; body(bx, bz, O2, y0, F1, { band: false }); body(bx, bz, O2, F1, F2 + 0.6, {}); b.at(bx, 0, bz).loft(O2, [{ y: F2 + 0.6, o: 0.02 }, { y: F2 + 1.4, o: 0.02 }, { y: F2 + 1.45, o: 0.14 }, { y: F2 + 1.7, o: 0.14 }, { y: F2 + 1.72, o: 0 }]); rows(K, key, bx, bz, O2, F2 + 1.7, 1.2, 1.5); for (let i = 0; i < 8; i++) { const a = -i * PI / 4; if (i % 2 === 0) win(bx + Math.sin(a) * 4.6, F1 + 1.8, bz + Math.cos(a) * 4.6, a); }
+    b.at(2, y0, -8).block(24, c1 - y0 + 2, 1.4); part(worn(b, S.badal), key); }
+
+  /* ---------- the older palace of Rana Kumbha, its long wall of close-set piers, going back along the summit ---------- */
+  { const b = new Mughal(), K = L0.K, key = 'kumbha', y0 = TOP - 16, H = TOP + 11.5; b.worn = 0.03; const wall = (x0, z0, x1, z1, h, t = 1.2) => { const l = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(-(z1 - z0), x1 - x0); b.at((x0 + x1) / 2, 0, (z0 + z1) / 2, ry).block(l, h - y0, t, 0, y0, -t / 2); const n = Math.round(l / 1.15); for (let i = 0; i < n; i++) b.block(0.42, 5.2, 0.3, -l / 2 + (i + 0.5) * l / n, h - 5.6, 0.14, { taper: 0.05 }); b.block(l + 0.2, 0.3, 0.7, 0, h - 0.4, 0.05); row(K, key, x0, z0, x1, z1, h - 0.1, 0.85, 1.0); };
+    wall(-6, -9, 20, -9, H + 1.4); wall(20, -9, 30, 0, H); wall(-6, -19, 20, -19, H - 1); b.at(7, y0, -14).block(25, H - y0 - 0.6, 9); wall(30, 0, 36, 5.5, H - 3.2); b.at(27, y0, -7).block(9, H - y0 - 3.5, 12); part(worn(b, S.cream), key); }
+
+  /* ---------- the pink buildings on the slope below, and the round cream bastions ---------- */
+  { const r = new Mughal(), K = R0.K, key = 'zenana'; r.worn = 0.04; const y = TOP - 13, z = 15, tx0 = 5.2; for (const [x, c, w, d] of [[-1, 0, 11, 9], [-5.5, 5.5, 8, 5], [2, 6.6, 9, 6], [19, 5, 26, 3.4]]) r.at(x, y - 9, z + c).block(w + 0.3, 9, d + 0.3); r.at(tx0, y - 9, z + 1.8).block(4.6, 9, 4.6); r.at(-1, y, z).block(11, 12, 9, 0, 0, 0, { taper: 0.35 }).block(9.6, 6.5, 8.2, 0.4, 12, -0.3).block(9.9, 0.3, 8.5, 0.4, 14.2, -0.3); eaves(r.at(-0.6, y, z - 0.3), 9.6, 8.2, 18.3, 0.5, { free: true }); r.block(9.6, 1.1, 8.2, 0, 18.4, 0); rows(K, key, -0.6, z - 0.3, box4(9.6, 8.2), y + 19.4, 0.55, 0.65);
+    r.at(-5.5, y, z + 5.5).block(8, 9, 5, 0, 0, 0, { taper: 0.3 }); r.at(2, y, z + 6.6).block(9, 7, 6, 0, 0, 0, { taper: 0.3 }); K.put('win', key, -3, y + 9.4, z + 4.25, [1.9, 1.0, 1], 0); K.put('win', key, -4.4, y + 15.2, z + 3.82, 1.1, 0);
+    // Its little domed tower with a balcony.
+    const o = oct(2.3), tx = 5.2, tz = z + 1.8; r.at(tx, y, tz).loft(o, [{ y: 0, o: 0.3 }, { y: 12, o: 0.1 }, { y: 18.2, o: 0 }, { y: 18.2, o: 0.6 }, { y: 18.35, o: 0.62 }, { y: 18.7, o: 0.1 }, { y: 20, o: 0.05 }, { y: 20.05, o: 0.2 }, { y: 20.3, o: 0.2 }, { y: 20.35, o: 0 }]); r.turned([[2.15, 20.3], [2.3, 20.8], [2.15, 21.6], [1.6, 22.4], [0.8, 22.9], [0.3, 23], [0.4, 23.3], [0, 24]], { seg: low ? 18 : 44 }); K.put('balcony', key, tx, y + 13.6, tz + 2.25, 1, 0);
+    // The long lower wall to the right, with its arched door, and the two-storeyed guardhouse on it.
+    r.at(19, y, z + 5).block(26, 6.6, 3.4); const D = cusped(1.05, 2.0, 2.9, 7, 4); r.at(24, y + 1.6, z + 6.72); r.frame(-1.6, 1.6, 0, 3.6, 0.3, 0.1); r.archivolt(D, 0, 0.2, 0, 0.12); K.opening(24, y + 1.6, z + 6.74, 1.7, 2.4, 0); part(worn(r, S.rose), key);
+    const c = new Mughal(); c.worn = 0.04; for (const [x, zz, h] of [[-10.5, 12.5, 11.5], [14.5, 14.2, 13]]) { c.at().lathe([[5.4, y - 3], [4.8, y + h - 1.2], [4.95, y + h - 1.1], [4.95, y + h - 0.8], [4.8, y + h - 0.7], [4.8, y + h], [0, y + h]], { x, z: zz, sides: low ? 14 : 26 }); const n = 26; for (let i = 0; i < n; i++) { const a = i / n * 2 * PI; Q.K.put('merlon', key, x + Math.sin(a) * 4.55, y + h - 0.05, zz + Math.cos(a) * 4.55, [1.05, 1.5, 1], a); } }
+    c.at(27, y + 6.6, z + 3.4).block(11, 4.4, 5.6).block(11.3, 0.25, 5.9, 0, 4.4, 0).block(11, 1, 5.6, 0, 4.6, 0); for (let i = 0; i < 6; i++) L0.K.opening(23 + i * 1.7, y + 8.4, z + 6.22, 0.35, 0.8, 0); part(worn(c, S.cream), key); }
+
+  /* ---------- the walls round the peak, one below another ---------- */
+  { const ring = (t, a0, a1, step) => { const n = Math.round(Math.abs(a1 - a0) * 60 / step), out = []; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, w = t + 1.6 * Math.sin(a * 5 + t), r = (14 + w); out.push([Math.sin(a) * r * 1.45, Math.cos(a) * r]); } return out; }, st = low ? 4.5 : 2.4;
+    const skip = (p) => { const runs = []; let q = []; for (const v of p) { if (roadAt(v[0], v[1])[0] < 4.4) { if (q.length > 2) runs.push(q); q = []; } else q.push(v); } if (q.length > 2) runs.push(q); return runs; };
+    const put = (key, p, o, bs) => { for (const run of skip(p)) { const y = W.wall(key, run, o); if (bs) for (let i = Math.round(bs / 2); i < run.length; i += bs) { const [x, z] = run[i], a = Math.atan2(x / 1.45, z); W.bastion('bastions', x + Math.sin(a) * 1.2, z + Math.cos(a) * 1.2, 3.8, y[i] + 0.4, { taper: 0.1, drum: 3 }); } } };
+    put('tiers', ring(20, PI, -PI, st), { H: 3.4, T: 1.8, sink: 4, smooth: 6, batter: 0.12 }, Math.round(34 / st)); put('tiers', ring(37, 2.2, -2.2, st), { H: 4.6, T: 2, sink: 4, smooth: 8, batter: 0.12 }, Math.round(42 / st)); put('tiers', ring(55, 1.5, -1.0, st), { H: 5, T: 2.2, sink: 4, smooth: 8, batter: 0.12 }, Math.round(40 / st)); }
+
+  /* ---------- the great wall over the ridges, its bell-footed bastions, and Ram Pol ---------- */
+  { const step = low ? 6 : 3, line = Fort.line([...PATH, PATH[0]].map(([x, z]) => [x, z]), step), gx = 34, gz = 128, i0 = line.findIndex(([x, z]) => Math.hypot(x - gx, z - gz) < 9), ok = ([x, z]) => Math.hypot(x - gx, z - gz) > 9; let run = [...line.slice(i0), ...line.slice(1, i0)]; const c = run.findIndex(ok); run = [...run.slice(c), ...run.slice(0, c)].filter(ok); const y = W.wall('wall', run, { H: 7.4, T: 4.2, sink: 4, smooth: 7, batter: 0.16, par: 1.0, mh: 1.25 });
+    const N = (i) => { const a = run[Math.max(0, i - 1)], b = run[Math.min(run.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; }; let s = 0, next = 30; for (let i = 1; i < run.length - 3; i++) { s += Math.hypot(run[i][0] - run[i - 1][0], run[i][1] - run[i - 1][1]); if (s < next) continue; const [x, z] = run[i], [u, v] = N(i), front = z > 0; next = s + (front ? 33 : 52); W.bastion(front ? 'bell' : 'wall', x + u * 2.4, z + v * 2.4, front ? 5.6 : 4.8, y[i] + 1.2, { bell: front ? 0.5 : 0.3, drum: 4, mh: 1.4, sides: low ? 12 : front ? 26 : 16 }); }
+    const m = new Mughal(); m.worn = 0.08; gatehouse(m, gx, 0, gz, 0, 12.5, 12.4, 9, 4.4, 7.4); part(m.mesh(S.kumbhal), 'rampol'); for (const s2 of [1, -1]) { row(Q.K, 'rampol', gx - 6.2 * s2, gz + 4.5 * s2, gx + 6.2 * s2, gz + 4.5 * s2, 12.35, 1.05, 1.45); W.bastion('rampol', gx + s2 * 10.6, gz + 2.6, 5.8, 10.6, { bell: 0.45, drum: 4.4, mh: 1.45 }); Q.K.put('jharokha', 'rampol', gx + s2 * 3.6, 7.9, gz + 4.5, 1.05, 0); Q.K.put('chhatri', 'rampol', gx + s2 * 4.2, 12.4, gz, 1.15, 0); } const tr = new Masonry(0.02); tr.at(gx, 9.6, gz).loft(box4(12.5, 9), [{ y: 0, o: 0 }, { y: 0.01, o: 0.14, r: { l: C.petals } }, { y: 0.5, o: 0.16 }, { y: 0.52, o: 0 }], { cap: false }); part(tr.mesh(S.vedi), 'rampol');
+    // Two of the gates on the way up.
+    for (const [x, z, ry] of [[-22, 86, E - 0.25], [-86, 28, 0.15]]) { const h = land(x, z), k = new Mughal(); k.worn = 0.08; gatehouse(k, x, h, z, ry, 9.5, 7.4, 5, 3.4, 5); part(k.mesh(S.kumbhal), 'pol'); const u = Math.cos(ry), v = -Math.sin(ry), n = [Math.sin(ry), Math.cos(ry)]; for (const s2 of [1, -1]) { row(Q.K, 'pol', x - u * 4.75 * s2 + n[0] * 2.5 * s2, z - v * 4.75 * s2 + n[1] * 2.5 * s2, x + u * 4.75 * s2 + n[0] * 2.5 * s2, z + v * 4.75 * s2 + n[1] * 2.5 * s2, h + 7.35, 1, 1.2); W.bastion('pol', x + u * 7 * s2, z + v * 7 * s2, 3.3, h + 6.2, { taper: 0.1 }); } }
+    W.mesh((o, key) => part(o, key), () => S.kumbhal); }
+
+  /* ---------- the temples below the citadel ---------- */
+  { const b = new Mughal(), K = G.K, key = 'vedi', [X, Z, , Y0] = VEDI, pl = (a, c) => rathaPlan([[a, a], [c, a + 1.3]]); b.worn = 0.02; const inst = (kind, pts, y, s) => pts.forEach(([x, z, r]) => K.put(kind, key, X + x, y, Z + z, s, r));
+    // Three storeys, open, screened, open, under a wide dome. a: half its width; c: of the bay standing out in the middle.
+    const ringPts = (a, c, k) => FACES4.flatMap((q) => { const u = Math.sin(q), v = Math.cos(q), out = []; for (let i = 0; i <= k; i++) for (const s of [-1, 1]) { const l = s * (c + (a - c) * i / k); if (i < k || s > 0) out.push([u * (i ? a : a + 1.3) + v * l, v * (i ? a : a + 1.3) - u * l, q]); } return out; });
+    const chh = (P2, y, out = 1.25, up = 0.75) => b.at(X, 0, Z).loft(P2, [{ y: y - 0.02, o: 0.02, r: { l: C.scroll } }, { y: y + 0.4, o: 0.06 }, { y: y + 0.1, o: out }, { y: y + 0.22, o: out + 0.03 }, { y: y + up, o: 0.12 }]);
+    b.at(X, 0, Z).loft(pl(7.2, 2.5), [{ y: Y0 - 2, o: 1.6 }, { y: Y0 + 0.5, o: 1.6 }, { y: Y0 + 0.52, o: 1.3 }, { y: Y0 + 1.1, o: 1.3 }, { y: Y0 + 1.12, o: 0.6 }, { y: Y0 + 1.6, o: 0.6 }]); const A = Y0 + 1.6, p1 = pl(6.8, 2.3); inst('pillar', ringPts(6.6, 2.2, 3), A, [2.3, 3.2, 2.3]); for (const x of [-3, 0, 3]) for (const z of [-3, 0, 3]) K.put('pillar', key, X + x, A, Z + z, [2.3, 3.2, 2.3], 0);
+    chh(p1, A + 3.2); b.at(X, A + 3.2, Z).under(13.6, 13.6, 0, 0, 0); const B = A + 3.95; b.at(X, 0, Z).loft(p1, [{ y: B, o: 0.05 }, { y: B + 0.05, o: 0.2, r: { l: C.medallions } }, { y: B + 0.95, o: 0.34 }, { y: B + 1.0, o: 0.4 }, { y: B + 1.12, o: 0.4 }, { y: B + 1.13, o: -0.1 }, { y: B + 3.0, o: -0.1 }]); for (const q of FACES4) { const u = Math.sin(q), v = Math.cos(q); for (const l of [-5.7, -4.2, -2.95, 2.95, 4.2, 5.7]) K.put('screen', key, X + u * 6.7 + v * l, B + 1.2, Z + v * 6.7 - u * l, [1.2, 1.3, 1], q); for (const l of [-1.2, 0, 1.2]) K.put('screen', key, X + u * 8.0 + v * l, B + 1.2, Z + v * 8.0 - u * l, [1.1, 1.3, 1], q); K.put('balcony', key, X + u * 8.0, B + 0.4, Z + v * 8.0, [1.15, 0.86, 1], q); }
+    inst('pil', ringPts(6.66, 2.2, 3).map(([x, z, r]) => [x + Math.sin(r) * 0.02, z + Math.cos(r) * 0.02, r]), B + 1.15, [1.6, 1.85, 1.6]); chh(p1, B + 3.0); const D = B + 3.75, p3 = pl(5.2, 2.2); b.at(X, 0, Z).loft(p3, [{ y: D - 0.05, o: 0.3 }, { y: D + 0.15, o: 0.3 }]); inst('pillar', ringPts(5.0, 2.1, 2), D + 0.15, [2.1, 2.5, 2.1]); b.at(X, D, Z).block(6.6, 2.6, 6.6); chh(p3, D + 2.65, 1.1, 0.7); b.at(X, D + 2.65, Z).under(10.4, 10.4, 0, 0, 0); rows(K, key, X, Z, p3, D + 3.3, 0.62, 0.95);
+    const T = D + 3.35, dome = new Mughal(); dome.at(X, 0, Z).lathe([[4.7, T - 0.1], [4.7, T + 0.5], [4.5, T + 0.52]], { sides: 16 }).turned([[4.45, T + 0.5], [4.45, T + 1.1], [4.2, T + 2.0], [3.5, T + 2.95], [2.4, T + 3.65], [1.3, T + 4.0], [1.0, T + 4.05]], { seg: low ? 28 : 72 }).turned([[1.0, T + 4.0], [1.25, T + 4.2], [0.6, T + 4.5], [0.55, T + 5.1], [0.95, T + 5.3], [0.8, T + 5.55], [0.35, T + 5.8], [0.5, T + 6.2], [0.25, T + 6.6], [0, T + 6.9]], { seg: low ? 12 : 28 }); for (let i = 0; i < 14; i++) { const a = i / 14 * 2 * PI; K.put('merlon', key, X + Math.sin(a) * 1.7, T + 3.75, Z + Math.cos(a) * 1.7, [0.5, 0.8, 0.4], a); } part(b.mesh(S.vedi), key); part(worn(dome, S.vedi), key);
+    // The enclosure, and its pink doorway.
+    const w = 12.6, d = new Mughal(); d.worn = 0.05; for (const q of FACES4) { d.at(X + Math.sin(q) * w, Y0 - 1.5, Z + Math.cos(q) * w, q); if (q !== 0) d.block(w * 2 + 0.7, 4, 0.7); else for (const s of [-1, 1]) d.block(w - 1.75, 4, 0.7, s * (w + 2.4) / 2, 0, 0); } part(d.mesh(S.kumbhal), key); const r = new Mughal(), Pp = cusped(1.1, 2.1, 3.1, 9, 5), F = new THREE.Matrix4().makeTranslation(X, Y0, Z + w); for (const q of [0, PI]) { r.m = F.clone().multiply(new THREE.Matrix4().makeRotationY(q)).multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.6)); r.pierced(-2.1, 2.1, 0, 4.5, Pp, 0); r.frame(-1.6, 1.6, 0, 3.7, 0.2, 0.08); } r.m = F.clone(); soffit(r, Pp, 0.6, -0.6, 0); for (const s of [-1, 1]) r.block(0.02, 4.5, 1.2, s * 2.09, 0, 0); eaves(r, 4.2, 1.2, 4.5, 0.6, { free: true }); r.block(4.2, 0.6, 1.2, 0, 4.5, 0); part(worn(r, S.rose), key); }
+  { const b = new Masonry(0.02), K = G.K, key = 'neelkanth', [X, Z, , Y0] = NEEL, top = porch(K, b, key, X, Y0, Z, 0, 15, 14, 1.7, 5.2, { nx: 6, nz: 5, steps: 0, rise: 0, seat: false, pillar: 'round' }); b.at(X, Y0 + 1.7, Z).block(6.4, 5.2, 6.4); const dome = new Masonry(0.02); dome.at(X, 0, Z).turned([[5.0, top - 0.1], [5.0, top + 0.6], [4.8, top + 0.7], [4.55, top + 1.7], [3.7, top + 2.8], [2.3, top + 3.6], [0.9, top + 3.95], [0.7, top + 4.0], [1.0, top + 4.3], [0.4, top + 4.7], [0.55, top + 5.2], [0, top + 6]], { seg: low ? 28 : 72 }); K.opening(X, Y0 + 1.7, Z + 3.2, 1.5, 2.8, 0); part(b.mesh(S.vedi), key); part(worn(dome, S.vedi), key);
+    const s = new Masonry(0.03); SHRINES.forEach(([x, z, r, y], i) => { const a = [0, -E, 0, 0, E, 0][i], k = r * 0.38; nagara(Q.K, s, 'jain', x, y + 0.9, z, a, k, k * 4.1, { low: true, wall: k * 1.7 }); porch(Q.K, s, 'jain', x + Math.sin(a) * k * 2.1, y, z + Math.cos(a) * k * 2.1, a, k * 2.1, k * 2, 0.9, 2.5, { rise: k * 0.7, steps: 3, seat: false }); }); part(s.mesh(S.kumbhal), 'jain'); }
+
+  { const x = 8, z = -14, y = TOP + 11, p = new Masonry(0); p.at(x, 0, z).turned([[0.07, y], [0.05, y + 8], [0, y + 8.1]], { seg: 6 }); part(p.mesh(new THREE.MeshStandardMaterial({ color: '#57483a', roughness: 0.8 })), 'flag'); part(at(flag(3, M.saffron), x + 0.05, y + 7.6, z), 'flag'); }
+  const dark = new THREE.MeshStandardMaterial({ color: '#0a0807', roughness: 1 }); dark.userData.surface = 'real'; const mg = merlonGeometry(low, 0.4), round = () => { const n = new Mughal(); n.block(0.17, 0.05, 0.17).lathe([[0.075, 0.05], [0.08, 0.09], [0.062, 0.12], [0.056, 0.78], [0.075, 0.81], [0.06, 0.84], [0.1, 0.9], [0.1, 0.92]], { seg: 20 }); n.block(0.3, 0.08, 0.14, 0, 0.92, 0).block(0.14, 0.08, 0.3, 0, 0.92, 0); return dressSmooth(n.geometry()); };
+  const kinds = { mini: miniRekha(low), pillar: porchPillar(low), round: round(), pil: pilaster(low), screen: screen(4), win: archWindow(low), merlon: mg, balcony: dressSmooth(jharokha(low, { dome: false })), jharokha: dressSmooth(jharokha(low)), chhatri: dressSmooth(kiosk(low, { r: 1.3, h: 2.3 })) };
+  for (const { T, K, m } of [Y, G, Q, R0, L0]) { T.flush((o, key) => part(o, key)); K.flush(Object.fromEntries(Object.entries(kinds).map(([k, v]) => [k, [v, m]])), part, dark); }
+  await addDetails(g, { low });
+  return { lifelike: true, site: SITE, north: [0, -1], hour: 8.6, views: VIEWS, parts: NAMES, group: g, focus: f, frame: [-60, 0, -20, 66, 98, 135], view: [0.3, 0.04, 1], zoom: 0.54, target: [2, 47, 46], fog: 11, minElevation: 0.02 };
 }
 
-// The wall's line, as runs of short straight lengths [x, y, z, len, h, t, ry] (for inst() and
-// rampart()), stepping up and down with the crest; and the half-round bastions on its outer face,
-// [x, y, z, r, h], every few lengths. The Ram Pol's gap is left at GATE.
-export const WALL_H = 8, WALL_T = 5;
-export const GATE = (() => { const a = Math.PI / 2, r = loopR(a); return [0, r]; })();
-export function wallLine() {
-  const segs = [], towers = [], N = 300;
-  for (let k = 0; k < N; k++) {
-    const a0 = (k / N) * Math.PI * 2, a1 = ((k + 1) / N) * Math.PI * 2;
-    const x0 = Math.cos(a0) * loopR(a0), z0 = Math.sin(a0) * loopR(a0), x1 = Math.cos(a1) * loopR(a1), z1 = Math.sin(a1) * loopR(a1);
-    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
-    if (Math.hypot(mx - GATE[0], mz - GATE[1]) < 9) continue;
-    const y = Math.min(hill(x0, z0), hill(x1, z1), hill(mx, mz)) - 2.5;
-    segs.push([mx, y, mz, Math.hypot(x1 - x0, z1 - z0) + 0.5, WALL_H + 2.5, WALL_T, Math.atan2(z0 - z1, x1 - x0)]);
-    if (k % 4 === 2) { const r = Math.hypot(mx, mz), o = 3.2; towers.push([mx + (mx / r) * o, y, mz + (mz / r) * o, 4.6, WALL_H + 4]); }
-  }
-  return { segs, towers };
-}
-
-// Kartargarh's two rings of terraced wall round the peak, [r, base y] each, and the buildings on
-// the top: the Badal Mahal (the Palace of Clouds) and, below it, Kumbha's palace.
-export const RINGS = [[R0 + 2, H - 7], [62, 0]];
-
-export function buildKumbhalgarh() {
-  const g = new THREE.Group(), f = new THREE.Group();
-  g.add(f);
-  g.add(box(2400, 0.2, 2400, mat('#a39a6c', 0.95), 0, -0.4, 0));
-  // The Aravallis beyond: ridge behind ridge, running north-east.
-  g.add(heightField(6000, 6000, detail.low ? 80 : 120, (x, z) => smooth(780, 1150, Math.hypot(x, z)) * (ridges(x, z, { h: 110, gap: 460, strike: 0.9 }) + 6) - 1.2, COUNTRY.aravalli));
-  g.add(heightField(1500, 1500, detail.low ? 110 : 240, hill, { rock: ['#8a7d63', '#978a6f', '#7d725c'], cover: '#7f8450', steep: 0.82, band: 14 }));
-  const { segs, towers } = wallLine();
-  f.add(inst(unitBox(), segs, STONE), inst(unitCyl(14), towers.map(([x, y, z, r, h]) => [x, y, z, 2 * r, h, 2 * r]), STONE));
-  f.add(rampart(segs, STONE, { trim: TRIM, size: 0.8, kerb: false, every: 1.3 }), bastionCrowns(towers.map(([x, y, z, r, h]) => [x, y + h, z, r]), STONE, { trim: TRIM, size: 0.8, seg: 14 }));
-  // The Ram Pol, in the saddle at the front: a tall gate between two great bastions.
-  const gy = hill(GATE[0], GATE[1]);
-  f.add(at(fortGate(17, 13, 9, 5, 8, { m: STONE, trim: TRIM, box: true, towers: { r: 5, h: 15, cap: 'merlons', seg: 16 } }), GATE[0], gy - 0.2, GATE[1]));
-  f.add(part('gateway', box(17, 3, 9, TRIM, GATE[0], gy - 3.2, GATE[1])));
-  // Kartargarh: the terraced rings of wall round the peak, with round bastions.
-  const ring = [], rt = [];
-  RINGS.forEach(([r, y0], i) => {
-    const n = Math.round((2 * Math.PI * r) / 5);
-    for (let k = 0; k < n; k++) {
-      const a = ((k + 0.5) / n) * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r, base = i === 0 ? y0 : peak(r) - 6;
-      ring.push([x, base, z, (2 * Math.PI * r) / n + 0.3, i === 0 ? 9 : 12, 3, -a - Math.PI / 2]);
-      if (k % (i === 0 ? 5 : 7) === 0) rt.push([x * 1.05, base, z * 1.05, i === 0 ? 3.4 : 4.2, i === 0 ? 10.5 : 13.5]);
-    }
-  });
-  f.add(inst(unitBox(), ring, STONE), inst(unitCyl(14), rt.map(([x, y, z, r, h]) => [x, y, z, 2 * r, h, 2 * r]), STONE));
-  f.add(rampart(ring, STONE, { trim: TRIM, size: 0.7, kerb: false, slits: false }), bastionCrowns(rt.map(([x, y, z, r, h]) => [x, y + h, z, r]), STONE, { trim: TRIM, size: 0.7, seg: 14 }));
-  // A stepped ramp from the valley up the peak's south face to the citadel's gate.
-  const ramp = [];
-  for (let k = 0; k < 40; k++) { const z = 175 - k * 3.6, x = 14 + 10 * Math.sin(k * 0.3), y = hill(x, z); ramp.push([x, y - 2, z, 5, 2.3, 3.8, 0]); }
-  g.add(inst(unitBox(), ramp, TRIM));
-  f.add(part('citadel', cyl(R0 + 1, R0 + 3, 4, TRIM, 0, H - 4, 0, 32)));
-  addDetails(f, g, { gy });
-  // From the south-east, the wall climbing the hills either side of the Ram Pol and the Badal
-  // Mahal on the peak behind.
-  return { parts: PART_NAMES, views: VIEWS, group: g, focus: f, view: [0.45, 0.3, 1], zoom: 0.4, target: [0, 72, 60] };
-}
-
-// The names these components go by here, with a note on each (js/anatomy-ui.js).
-const PART_NAMES = [
-  { key: 'rampart', kind: 'rampart', name: 'The great wall', note: 'Some 36 km round the hilltop, wide enough on top for horsemen to ride abreast.' },
-  { key: 'gateway', kind: 'gateway', name: 'Ram Pol', note: 'The main gate into the fort, at the end of the climb.' },
-  { key: 'citadel', kind: 'citadel', name: 'Badal Mahal', note: 'The Palace of Clouds, at the summit.' },
+const NAMES = [
+  { key: 'badal', kind: 'mahal', name: 'Badal Mahal, the Cloud Palace', count: 1, at: [[-26, TOP + 12, 6, 30]], note: 'On the highest point of the fort. Rana Fateh Singh, who ruled Mewar from 1884 to 1930, built it in place of an older palace.' },
+  { key: 'kumbha', kind: 'mahal', name: 'Palace of Rana Kumbha', count: 1, at: [[8, TOP + 12, -9, 22]], note: 'The older royal house, of the 15th century, behind a high wall ribbed with close-set piers.' },
+  { key: 'zenana', kind: 'mahal', name: 'Pink buildings on the slope', count: 1, at: [[-1, TOP - 2, 20, 18]], note: 'Plastered buildings below the palace, with a small domed tower and a bracketed balcony.' },
+  { key: 'tiers', kind: 'rampart', name: 'Walls of the citadel', count: 1, at: [[20, TOP - 14, 46, 18], [-40, TOP - 10, 28, 16]], note: 'Kartargarh, the inner fort: ring below ring of rubble wall round the peak.' },
+  { key: 'bastions', kind: 'bastion', name: 'Bastions of the citadel', count: 1, at: [[34, TOP - 16, 40, 10]], note: 'Round towers where the inner walls turn.' },
+  { key: 'wall', kind: 'rampart', name: 'The great wall', count: 1, at: [[150, 26, 84, 26], [-60, 9, 112, 20]], note: 'It runs for about 36 km over the hills, broad enough on top for horsemen to ride abreast. The model’s circuit is just under 2 km.' },
+  { key: 'bell', kind: 'bastion', name: 'Bell-footed bastions', count: 1, at: [[4, 6, 132, 14], [80, 8, 124, 14]], note: 'The bastions near the gate swell out at the foot like bells standing on the ground.' },
+  { key: 'rampol', kind: 'gateway', name: 'Ram Pol', count: 1, at: [[34, 7, 132, 16]], note: 'The main gate of the fort, on its southern side.' },
+  { key: 'pol', kind: 'gateway', name: 'Gates on the climb', count: 2, at: [[-22, land(-22, 88) + 5, 88, 10], [-86, land(-86, 28) + 5, 28, 10]], note: 'One gate after another closes the road up to the palace. Two of them are shown.' },
+  { key: 'vedi', kind: 'pavilion', name: 'Vedi Temple', count: 1, at: [[VEDI[0], VEDI[3] + 10, VEDI[1], 16]], note: 'A pillared hall of three storeys near the gate, built in 1457 for the fire rites that consecrated the fort.' },
+  { key: 'neelkanth', kind: 'mandapa', name: 'Neelkanth Mahadev Temple', count: 1, at: [[NEEL[0], NEEL[3] + 7, NEEL[1], 14]], note: 'A temple of Shiva with open pillared sides under a broad dome.' },
+  { key: 'jain', kind: 'shikhara', name: 'Jain and Hindu temples', count: 1, at: SHRINES.slice(0, 3).map(([x, z, , y]) => [x, y + 5, z, 8]), note: 'More than 360 temples stand inside the walls, about 300 of them Jain. Six are shown.' },
+  { key: 'flag', kind: 'flag', name: 'Flag', count: 1, at: [[9, TOP + 18, -14, 5]], note: 'Over the palace.' },
 ];
-
-// Camera views of this monument's own, beside the standard ones (js/views.js).
 const VIEWS = [
-  { id: 'gate', name: 'Ram Pol', box: [-20, 15, 214, 20, 36, 236], az: 25, el: 12 },
-  { id: 'palace', name: 'Badal Mahal', box: [-36, 120, -36, 36, 162, 36], az: 30, el: 10 },
-  { id: 'temple', name: 'Temple below the walls', box: [96, 26, 66, 114, 56, 94], az: 35, el: 10 },
-  { id: 'wall', name: 'The great wall', box: [-248, 15, -252, 276, 125, 232], az: -40, el: 18, pad: 0.6 },
+  { id: 'citadel', name: 'The citadel', pos: [8, 44, 88], target: [-6, 70, 6], fov: 50 },
+  { id: 'badal', name: 'Badal Mahal', pos: [-44, 62, 46], target: [-24, 78, 6], fov: 54 },
+  { id: 'gate', name: 'Ram Pol', pos: [22, 2.6, 166], target: [34, 8, 128], fov: 56 },
+  { id: 'bastions', name: 'Along the great wall', pos: [66, 6, 146], target: [140, 14, 92], fov: 58 },
+  { id: 'vedi', name: 'Vedi Temple', pos: [VEDI[0] + 12, VEDI[3] + 4, VEDI[1] + 27], target: [VEDI[0], VEDI[3] + 8, VEDI[1]], fov: 60 },
+  { id: 'neelkanth', name: 'Neelkanth temple', pos: [NEEL[0] - 15, NEEL[3] + 4.5, NEEL[1] + 22], target: [NEEL[0], NEEL[3] + 6, NEEL[1]], fov: 56 },
+  { id: 'palace', name: 'From the palace', pos: [-18, 93, 7.6], target: [130, 20, 60], fov: 62 },
+  { id: 'over', name: 'From above', pos: [210, 190, 330], target: [10, 20, -20], fov: 48 },
 ];

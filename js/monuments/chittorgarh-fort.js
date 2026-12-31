@@ -1,114 +1,157 @@
 import * as THREE from 'three';
-import { part } from '../anatomy.js';
-import { M, mat, box, at, chhatri, onFace, FACES, archPanel, hemi, inst, unitBox, unitCyl, photo } from '../helpers.js';
-import { heightField, rough, smooth, fbm } from '../parts/terrain.js';
+import { tag } from '../anatomy.js';
+import { flag, M, at, mat } from '../helpers.js';
 import { detail } from '../detail.js';
-import { fortGate, rampart, bastionCrowns } from '../parts/forts.js';
-import { addDetails } from '../details/chittorgarh-fort.js';
+import { surface } from '../surface.js';
+import { stoneMaterials, RELIEF as C } from '../real/stone.js';
+import { Masonry, rathaPlan } from '../real/masonry.js';
+import { paintedMaterials, Towers, loadDeities } from '../real/stucco.js';
+import { Kalinga, miniRekha, porchPillar, FACES4 } from '../real/kalinga.js';
+import { arch } from '../real/mughal.js';
+import { House, dressSmooth } from '../real/house.js';
+import { Fort, merlonGeometry, jharokha, kiosk, screen, pilaster, gatehouse, nagara, porch, eaves, flight } from '../real/fort.js';
+import { addDetails, land, LOOP, TANK, POOL, GATE, SITE } from '../details/chittorgarh-fort.js';
 
-const STONE = photo(mat('#c8b28c', 0.9), 'rubble');
-const RUIN = photo(mat('#a8916d', 0.95), 'rubble');
+// Chittorgarh: the heart of the fort at the true size of its buildings, on a plateau drawn small. The Tower of
+// Victory (Vijay Stambh, 1448) over the Gaumukh reservoir at the cliff's edge, with the Samiddheshwar temple
+// between them; Rana Kumbha's ruined palace; the gate called Ram Pol; and, brought near from the far sides of
+// the hill, the older Tower of Fame (Kirti Stambh) and the water palace that bears Padmini's name. The wall
+// runs right round. Heights of the two towers are the published ones; the rest is drawn after photographs.
+// North is -z, east +x; the plateau's top is y = 0. Metres.
+const PI = Math.PI, E = PI / 2, V = (x, y, z) => new THREE.Vector3(x, y, z);
+const KS = [112, -58], PAL = [-14, -98];
 
-// The nine-storey Vijay Stambh (Tower of Victory), about 37 m.
-function vijayStambh() {
-  const g = new THREE.Group();
-  g.add(box(14, 3, 14, STONE));
-  let y = 3;
-  for (let i = 0; i < 9; i++) {
-    const w = 10 - i * 0.25, h = 3.6;
-    g.add(box(w, h, w, STONE, 0, y), box(w + 1.6, 0.4, w + 1.6, RUIN, 0, y + h - 0.4));
-    for (const a of FACES) g.add(onFace(at(archPanel(2, 2.6, true, M.recess, 0.2), 0, y + 0.4, 0), a, w / 2));
-    y += h;
-  }
-  g.add(at(chhatri(3.6, 6, STONE), 0, y, 0));
-  return g;
+// One storey of a carved tower: mouldings, a wall of figures between pilasters, an eave and a parapet. a: half its width.
+function storey(K, b, key, x, y, z, h, a, { foot = 0.34, eave = 0.6, panel = C.couples, figures = 0, pil = true, plan, near = false } = {}) {
+  const P = plan(a), Y = (t) => y + t * h, w0 = foot + 0.03, w1 = 0.79; b.at(x, 0, z);
+  b.loft(P, [{ y: Y(0), o: 0.16 }, { y: Y(foot * 0.16), o: 0.16 }, { y: Y(foot * 0.18), o: 0.03, r: { l: C.petals } }, { y: Y(foot * 0.36), o: 0.05 }, { y: Y(foot * 0.38), o: 0.14 }, { y: Y(foot * 0.46), o: 0.14 }, { y: Y(foot * 0.48), o: -0.03, r: { l: C.medallions } }, { y: Y(foot * 0.76), o: -0.03 }, { y: Y(foot * 0.78), o: 0.12 }, { y: Y(foot * 0.86), o: 0.17 }, { y: Y(foot * 0.94), o: 0.12 }, { y: Y(foot), o: 0 },
+    { y: Y(w0), o: -0.02, r: panel ? { l: panel, d: 0.12 } : undefined }, { y: Y(w1 - 0.07), o: -0.02 }, { y: Y(w1 - 0.065), o: 0.05, r: { l: C.scroll } }, { y: Y(w1), o: 0.07 }, { y: Y(w1 + 0.04), o: 0.22 }, { y: Y(w1 + 0.01), o: eave }, { y: Y(w1 + 0.03), o: eave + 0.03 }, { y: Y(w1 + 0.09), o: 0.14 }, { y: Y(w1 + 0.095), o: 0.1, r: { l: C.petals } }, { y: Y(1), o: 0.12 }]);
+  const ph = (w1 - 0.065 - w0) * h; for (const f of FACES4) { const u = Math.sin(f), v = Math.cos(f), put = (lat, out, yy, kind, s) => K.put(kind, key, x + u * out + v * lat, yy, z + v * out - u * lat, s, f); if (pil) for (const s of [-1, 1]) for (const [lat, out] of [[0.8, 0.86], [0.6, 0.93], [0.325, 1.0]]) put(s * a * lat, a * out - 0.02, Y(w0), 'pil', [ph * 0.8, ph, ph * 0.9]);
+    if (figures) for (const s of [-1, 1]) K.god(key, (figures + (f > 0 ? 2 : 0) + (s > 0 ? 1 : 0)) % 7, x + u * (a * 0.93 + 0.12) + v * s * a * 0.46, Y(w0) + 0.04, z + v * (a * 0.93 + 0.12) - u * s * a * 0.46, f, ph * 0.86, near); }
+  return y + h;
 }
+const plan3 = (a) => rathaPlan([[a * 0.86, a * 0.86], [a * 0.66, a * 0.93], [a * 0.38, a]]);
 
-// The plateau, compressed but long: the real hill rises 180 m and its top runs about 3 km, so at
-// true size its towers would be specks. Here the top is L × W (a rounded rectangle), H high, with
-// sheer scarps and a talus below. The places on it: the Vijay Stambh, the Kirti Stambh, Padmini's
-// palace in its pool and the Ram Pol (the last of the seven gates, on the south rim). Shared with
-// js/details/chittorgarh-fort.js.
-export const H = 90, L = 640, W = 130;
-export const VS = [-40, 0], KS = [230, -18], PP = [120, 20], RAMPOL = -232;
-// The ruined palaces and halls on the plateau, [x, z, w, d, h]: the first four Rana Kumbha's palace.
-export const RUINS = [[-190, -10, 34, 20, 10], [-212, 12, 16, 12, 7], [-172, 18, 12, 9, 5], [-226, -22, 9, 9, 12], [-120, -30, 14, 10, 6], [40, -26, 18, 12, 5], [170, 30, 12, 10, 6]];
-// The temples: Kumbha Shyam and Meera's beside it, south of the Vijay Stambh; Kalika Mata east of
-// Padmini's palace. [x, z, w, h].
-export const TEMPLES = [[-78, 28, 9, 19], [-100, 30, 6, 12], [158, -22, 9, 17]];
-const reach = (x, z) => Math.pow((Math.abs(x) / (L / 2)) ** 4 + (Math.abs(z) / (W / 2)) ** 4, 0.25);
-// The hill's height at (x, z): read by the walls, the road and the trees.
-export function chittor(x, z) {
-  const e = reach(x, z) + rough(x * 0.3, z * 0.3, 0.03, 1.4);
-  const cliff = smooth(1.1, 1.0, e), foot = 52 * Math.pow(smooth(2.1, 1.08, e), 1.3) + 4 * fbm(x, z, { scale: 0.015, octaves: 3 }) * smooth(2.1, 1.3, e);
-  return Math.max(0, Math.max((H + rough(x, z, 0.8, 0.7)) * cliff, foot * (1 - cliff))) - 0.3;
+export async function buildChittorgarh() {
+  const low = detail.low, [S, P, geos] = await Promise.all([stoneMaterials({ parallax: !low }), paintedMaterials(), loadDeities()]);
+  const g = new THREE.Group(), f = new THREE.Group(); g.add(f); const part = (o, key, to = f) => { if (key && key !== 'null') tag(o, key, { keep: true }); to.add(o); return o; };
+  const worn = (b, m) => { const o = b.mesh(m); dressSmooth(o.geometry); return o; };
+  const set = (m) => { const T = new Towers({ ...P, plain: m, plainPiece: m }, geos); return { T, K: new Kalinga({ T, low }), m }; }, A = set(S.vijay), B = set(S.kirti), D = set(S.chittor);
+  const W = new Fort({ low, ground: land });
+
+  /* ---------- the Tower of Victory: nine storeys, 37.2 m, on its terrace ---------- */
+  { const K = A.K, key = 'vijay', b = new Masonry(0.02), TB = 1.5, X = 0, Z = 0, t = new Masonry(0.03);
+    t.at(X, 0, Z).loft(rathaPlan([[7.4, 7.4]]).concat(), [{ y: -1, o: 0.3 }, { y: 0.3, o: 0.3 }, { y: 0.32, o: 0.1 }, { y: TB - 0.3, o: 0 }, { y: TB - 0.28, o: 0.18, r: { l: C.petals } }, { y: TB, o: 0.18 }]); for (const q of FACES4) { t.at(Math.sin(q) * 7.35, TB, Math.cos(q) * 7.35, q); const run = (x0, x1) => { t.block(x1 - x0, 0.14, 0.26, (x0 + x1) / 2, 0, 0).block(x1 - x0, 0.12, 0.3, (x0 + x1) / 2, 0.94, 0); const n = Math.round((x1 - x0) / 1.02); for (let i = 0; i < n; i++) K.put('screen', 'terrace', ...((u) => [Math.sin(q) * 7.35 + Math.cos(q) * u, TB + 0.13, Math.cos(q) * 7.35 - Math.sin(q) * u])(x0 + (i + 0.5) * (x1 - x0) / n), [(x1 - x0) / n * 0.98, 0.82, 1.6], q); for (const u of [x0, x1]) t.block(0.3, 1.2, 0.36, u, 0, 0); }; if (q === 0) { run(-7.3, -1.6); run(1.6, 7.3); } else run(-7.3, 7.3); } flight(t, X, 0, Z + 7.55, 0, 2.8, TB); part(t.mesh(S.chittor), 'terrace');
+    const H = [5.6, 5.3, 4.5, 3.7, 3.4, 3.2, 3.0, 2.9], R = [4.95, 4.6, 3.95, 3.7, 3.55, 3.4, 3.3, 3.25]; let y = TB;
+    b.at(X, 0, Z).loft(plan3(5.1), [{ y: y - 0.05, o: 0.3 }, { y: y + 0.35, o: 0.3 }, { y: y + 0.36, o: 0.1, r: { l: C.scroll } }, { y: y + 0.7, o: 0.05 }]); y += 0.66;
+    H.forEach((h, i) => { storey(K, b, key, X, y, Z, h, R[i], { plan: plan3, foot: i < 2 ? 0.42 : i < 4 ? 0.36 : 0.32, eave: i < 2 ? 0.85 : 0.5, panel: i < 3 ? C.dancers : C.couples, figures: !low || i < 3 ? i + 1 : 0, near: i < 2 });
+      // The window in the middle of each face: a pierced screen below, an open balcony higher up.
+      const a = R[i], w = a * 0.62, yy = y + h * (i < 2 ? 0.45 : 0.38), hh = h * (i < 2 ? 0.3 : 0.33); for (const q of FACES4) { b.at(X + Math.sin(q) * a, 0, Z + Math.cos(q) * a, q); const o = i < 2 ? 0.3 : i > 5 ? 0.75 : 0.5; b.block(w + 0.3, 0.16, o + 0.1, 0, yy - 0.16, o / 2).under(w + 0.3, o + 0.1, 0, yy - 0.16, o / 2); for (let k = 1; k < 3; k++) b.block(w * (1 - k * 0.12), 0.18, o * (1 - k * 0.3), 0, yy - 0.16 - k * 0.18, o * (1 - k * 0.3) / 2); for (const s of [-1, 1]) K.put('pil', key, X + Math.sin(q) * (a + o - 0.12) + Math.cos(q) * s * (w / 2 - 0.05), yy, Z + Math.cos(q) * (a + o - 0.12) - Math.sin(q) * s * (w / 2 - 0.05), [hh * 1.0, hh, hh], q);
+          if (i < 2) { const k = 3; for (let c = 0; c < k; c++) K.put('jali', key, ...((u) => [X + Math.sin(q) * (a + 0.12) + Math.cos(q) * u, yy, Z + Math.cos(q) * (a + 0.12) - Math.sin(q) * u])((c - 1) * w * 0.27), [w * 0.265, hh, 1], q); } else { K.opening(X + Math.sin(q) * (a + 0.04), yy, Z + Math.cos(q) * (a + 0.04), w * 0.62, hh * 0.9, q); b.block(w, hh * 0.38, 0.12, 0, yy, o - 0.02, { r: { l: C.medallions }, all: true }); }
+          eaves(b, w + 0.2, o + 0.1, yy + hh + 0.12, 0.5); b.block(w + 0.1, 0.34, o, 0, yy + hh + 0.12, o / 2, { r: { l: C.petals } }).block(w * 0.7, 0.26, o * 0.7, 0, yy + hh + 0.46, o * 0.35, { r: { l: C.shrines } }); } y += h; });
+    // The ninth: open, on pillars, behind a sloping seat-back, under a stepped roof and a later dome.
+    { const a = 3.3, h = 2.3; b.at(X, 0, Z).loft(plan3(a), [{ y: y - 0.1, o: 0.05 }, { y: y - 0.02, o: 0.55 }, { y: y + 0.12, o: 0.6 }, { y: y + 0.13, o: 0.46, r: { l: C.medallions } }, { y: y + 0.85, o: 0.68 }, { y: y + 0.95, o: 0.68 }, { y: y + 0.95, o: 0.5 }, { y: y + 0.15, o: 0.36 }]); for (const q of FACES4) for (const s of [-1, 1]) for (const [lat, out] of [[0.84, 0.84], [0.36, 1.02]]) K.put('pillar', key, X + Math.sin(q) * a * out + Math.cos(q) * s * a * lat, y + 0.12, Z + Math.cos(q) * a * out - Math.sin(q) * s * a * lat, [1.7, h, 1.7], q); for (const s of [-1, 1]) for (const r of [-1, 1]) K.put('pillar', key, X + s * 1.2, y + 0.12, Z + r * 1.2, [1.7, h, 1.7], 0);
+      const T = y + h + 0.1; b.loft(plan3(a), [{ y: T, o: 0.12, r: { l: C.scroll } }, { y: T + 0.3, o: 0.16 }, { y: T + 0.16, o: 1.0 }, { y: T + 0.26, o: 1.03 }, { y: T + 0.7, o: 0.1 }, { y: T + 0.72, o: 0, r: { l: C.petals } }, { y: T + 1.0, o: 0 }]); b.under(a * 2.2, a * 2.2, 0, T, 0); const oc = Array.from({ length: 8 }, (_, i) => { const c = -(i + 0.5) / 8 * 2 * PI + PI; return [Math.sin(c) * 2.8, Math.cos(c) * 2.8]; }).reverse(); K.stepDome(b, key, X, T + 1.0, Z, oc, 1.35, 5, { s1: 0.3, pots: false }); K.bell(b, X, T + 2.3, Z, 0.085); }
+    part(b.mesh(S.vijay), key); }
+
+  /* ---------- the Tower of Fame: older, Jain, about 23 m, and the temple beside it ---------- */
+  { const K = B.K, key = 'kirti', b = new Masonry(0.02), [X, Z] = KS, pl = (a) => rathaPlan([[a * 0.82, a * 0.82], [a * 0.62, a * 0.93], [a * 0.4, a * 1.04]]); b.at(X, 0, Z).loft(rathaPlan([[4.55, 4.55]]), [{ y: -0.5, o: 0.4 }, { y: 0.5, o: 0.4 }, { y: 0.52, o: 0.1 }, { y: 1.2, o: 0 }]);
+    b.loft(pl(3.0), [{ y: 1.2, o: 1.1 }, { y: 1.5, o: 1.0 }, { y: 1.52, o: 0.85, r: { l: C.petals } }, { y: 1.95, o: 0.75 }, { y: 2.0, o: 0.85 }, { y: 2.12, o: 0.8 }, { y: 2.15, o: 0.55, r: { l: C.elephants } }, { y: 2.6, o: 0.5 }, { y: 2.62, o: 0.55, r: { l: C.march } }, { y: 3.0, o: 0.45 }, { y: 3.05, o: 0.6 }, { y: 3.2, o: 0.5 }, { y: 3.22, o: 0.25, r: { l: C.scroll } }, { y: 3.6, o: 0.2 }, { y: 3.65, o: 0.35 }, { y: 3.95, o: 0.2 }, { y: 4.0, o: 0 }, { y: 5.4, o: 0 }]);
+    let y = 5.4; const a0 = 2.95; b.loft(pl(a0), [{ y, o: 0.12 }, { y: y + 0.3, o: 0.2, r: { l: C.petals } }, { y: y + 0.62, o: 0.1 }, { y: y + 0.65, o: 0, r: { l: C.medallions } }, { y: y + 1.1, o: 0 }, { y: y + 1.12, o: -0.08, r: { l: C.couples, d: 0.1 } }, { y: y + 3.6, o: -0.08 }, { y: y + 3.62, o: 0.04, r: { l: C.scroll } }, { y: y + 3.9, o: 0.1 }, { y: y + 3.86, o: 0.5 }, { y: y + 3.96, o: 0.53 }, { y: y + 4.2, o: 0.08 }]);
+    for (const q of FACES4) { const u = Math.sin(q), v = Math.cos(q), d = a0 * 1.04; K.god(key, 0, X + u * (d + 0.22), y + 1.14, Z + v * (d + 0.22), q, 2.0, true); for (const s of [-1, 1]) { K.put('pillar', key, X + u * (d + 0.35) + v * s * 0.92, y + 1.1, Z + v * (d + 0.35) - u * s * 0.92, [1.3, 2.4, 1.3], q); for (const s2 of [0.55]) K.god(key, 2 + (s > 0 ? 1 : 0), X + u * (a0 * 0.93 + 0.12) + v * s * a0 * s2, y + 1.14, Z + v * (a0 * 0.93 + 0.12) - u * s * a0 * s2, q, 1.6); } b.at(X + u * d, y + 1.1, Z + v * d, q).block(2.2, 0.12, 0.7, 0, -0.1, 0.35).block(2.3, 0.3, 0.75, 0, 2.4, 0.36, { r: { l: C.petals }, all: true }).under(2.3, 0.75, 0, 2.4, 0.36); eaves(b, 2.3, 0.75, 2.78, 0.35); b.block(1.7, 0.4, 0.5, 0, 2.75, 0.25, { r: { l: C.shrines } }).block(1.1, 0.35, 0.4, 0, 3.15, 0.2, { r: { l: C.shrines } }); }
+    y += 4.2; const bands = (n, u, a, o0) => { const R = []; for (let i = 0; i < n; i++) { const e = i % 3 === 1 ? 0.14 : 0.05; R.push({ y: y + i * u, o: o0 + e, r: i % 2 ? { l: C.petals } : { l: C.scroll } }, { y: y + (i + 0.62) * u, o: o0 + e }, { y: y + (i + 0.65) * u, o: o0 - 0.06 }, { y: y + (i + 0.98) * u, o: o0 - 0.06 }); } b.at(X, 0, Z).loft(pl(a), R); y += n * u; }; bands(8, 0.36, 2.8, 0);
+    b.at(X, 0, Z).loft(pl(2.75), [{ y, o: 0.1 }, { y: y - 0.02, o: 0.42 }, { y: y + 0.1, o: 0.45 }, { y: y + 0.4, o: 0 }, { y: y + 0.42, o: -0.02, r: { l: C.medallions } }, { y: y + 1.0, o: -0.02 }, { y: y + 1.02, o: -0.05, r: { l: C.dancers } }, { y: y + 2.1, o: -0.05 }, { y: y + 2.1, o: 0.6 }, { y: y + 2.2, o: 0.62 }, { y: y + 2.5, o: 0 }]); for (const q of FACES4) { const u = Math.sin(q), v = Math.cos(q); b.at(X + u * 2.85, y + 0.4, Z + v * 2.85, q).block(1.7, 0.6, 0.6, 0, 0, 0.3, { r: { l: C.petals }, all: true }).under(1.7, 0.6, 0, 0, 0.3); K.opening(X + u * 2.86, y + 1.0, Z + v * 2.86, 1.2, 1.05, q); for (const s of [-1, 1]) K.put('pillar', key, X + u * 3.3 + v * s * 0.72, y + 0.98, Z + v * 3.3 - u * s * 0.72, [0.9, 1.1, 0.9], q); } y += 2.5; bands(5, 0.36, 2.55, 0);
+    b.at(X, 0, Z).loft(pl(2.5), [{ y, o: 0 }, { y: y + 0.5, o: 0.12 }, { y: y + 0.55, o: 0.3 }, { y: y + 0.9, o: 0.42 }, { y: y + 0.95, o: 0.62, r: { l: C.petals } }, { y: y + 1.3, o: 0.72 }, { y: y + 1.32, o: 0.8, r: { l: C.medallions } }, { y: y + 1.9, o: 0.86 }, { y: y + 2.0, o: 0.86 }, { y: y + 2.0, o: 0.66 }, { y: y + 1.35, o: 0.6 }]); y += 1.35;
+    for (const q of FACES4) for (const s of [-1, 1]) for (const [lat, out] of [[2.55, 2.55], [1.25, 3.05]]) K.put('pillar', key, X + Math.sin(q) * out + Math.cos(q) * s * lat, y, Z + Math.cos(q) * out - Math.sin(q) * s * lat, [1.4, 1.95, 1.4], q); const T = y + 1.95; b.loft(pl(2.95), [{ y: T, o: 0.05, r: { l: C.scroll } }, { y: T + 0.26, o: 0.1 }, { y: T + 0.08, o: 1.0 }, { y: T + 0.18, o: 1.03 }, { y: T + 0.5, o: 0.1 }, { y: T + 0.62, o: -0.6 }, { y: T + 0.74, o: -1.6 }]); b.under(5.9, 5.9, 0, T, 0); part(b.mesh(S.kirti), key);
+    const j = new Masonry(0.02), jk = 'jaintemple'; nagara(D.K, j, jk, X - 1, 0, Z - 17, PI, 3.6, 15.5, { low }); porch(D.K, j, jk, X - 1, 0, Z - 23.6, PI, 5.4, 5.2, 1.0, 2.7, { nx: 3, nz: 3 }); j.at(X - 1, 0, Z - 21).block(4, 4.4, 1.6); part(j.mesh(S.chittor), jk); }
+
+  /* ---------- the temples by the reservoir ---------- */
+  { const m = new Masonry(0.02), key = 'samiddheshwar', x = -15, z = 39, ph = 1.4; nagara(A.K, m, key, x + 9.6, ph, z, E, 4.3, 17.6, { wall: 6.4, low }); m.at(x + 1, 0, z).loft([[-9.6, 5.6], [14.6, 5.6], [14.6, -5.6], [-9.6, -5.6]], [{ y: -1, o: 0.6 }, { y: 0.3, o: 0.6 }, { y: 0.32, o: 0.35, r: { l: C.petals } }, { y: 0.8, o: 0.35 }, { y: 0.82, o: 0.5 }, { y: ph, o: 0.45 }]); m.at(x + 4.6, ph, z).block(2.4, 6.2, 6.4);
+    // The closed hall under its broad stepped roof, a porch on each of three sides.
+    const q = rathaPlan([[4.6, 4.6], [3.6, 5.0]]), h = 5.2; m.at(x - 1.6, ph, z).loft(q, [{ y: 0, o: 0.5 }, { y: 0.4, o: 0.5 }, { y: 0.42, o: 0.3, r: { l: C.petals } }, { y: 0.85, o: 0.3 }, { y: 0.87, o: 0.15, r: { l: C.scroll } }, { y: 1.3, o: 0.15 }, { y: 1.4, o: 0 }, { y: 1.42, o: 0, r: { l: C.couples, d: 0.12 } }, { y: 3.4, o: 0 }, { y: 3.42, o: 0.1, r: { l: C.scroll } }, { y: 3.8, o: 0.12 }, { y: 3.82, o: 0 }, { y: h - 0.5, o: 0 }, { y: h - 0.65, o: 0.9 }, { y: h - 0.55, o: 0.93 }, { y: h - 0.1, o: 0.2 }, { y: h, o: 0.1 }]);
+    const R = [], n = 9; for (let i = 0; i < n; i++) { const t = i / n, s = 1 - 0.8 * t, u = 4.4 / n; R.push({ y: h + i * u, s, r: { l: C.petals, d: 0.04 } }, { y: h + (i + 0.55) * u, s }, { y: h + (i + 0.57) * u, s: s * 0.95 }, { y: h + (i + 1) * u, s: (1 - 0.8 * (i + 1) / n) * 0.97 }); } m.loft(q, R); A.K.bell(m, x - 1.6, ph + h + 4.35, z, 0.17); for (const r of [-E, 0, PI]) porch(A.K, m, key, x - 1.6 + Math.sin(r) * 7.0, ph, z + Math.cos(r) * 7.0, r, 4.2, 3.4, 0.35, 3.0, { rise: 1.3, steps: 3, stair: false }); flight(m, x - 1.6, 0, z + 6.6, 0, 2.6, ph); flight(m, x - 11.2, 0, z, -E, 2.6, ph); part(m.mesh(S.vijay), key);
+    const s = new Masonry(0.02), k2 = 'kumbhashyam'; nagara(A.K, s, k2, 36, 1.2, -70, E, 5, 23, { wall: 7, low }); s.at(29, 0, -70).loft([[-10, 6.4], [13, 6.4], [13, -6.4], [-10, -6.4]], [{ y: -1, o: 0.5 }, { y: 0.4, o: 0.5 }, { y: 0.42, o: 0.25, r: { l: C.petals } }, { y: 0.9, o: 0.25 }, { y: 1.2, o: 0.4 }]); s.at(30.4, 1.2, -70).block(2.8, 7, 6); porch(A.K, s, k2, 24.6, 1.2, -70, -E, 9.6, 9.4, 0.4, 4, { nx: 4, nz: 4, steps: 8, rise: 4.2, stair: false }); flight(s, 18.6, 0, -70, -E, 3, 1.2); part(s.mesh(S.vijay), k2);
+    // Small shrines and memorial kiosks round the Mahasati ground.
+    const e = new Masonry(0.03); for (const [a, c, r, w, hh] of [[-49, 57, 0, 1.7, 8.2], [8, 58, PI, 1.5, 7], [23, 33, -E, 1.6, 7.4]]) nagara(D.K, e, 'shrines', a, land(a, c), c, r, w, hh, { low: true }); part(e.mesh(S.chittor), 'shrines'); for (const [a, c, k] of [[20, 14, 1.3], [26, 21, 1.1], [15, 24, 1], [-24, 18, 1.2], [-31, 12, 1]]) D.K.put('chhatri', 'shrines', a, 0, c, k, 0.1); }
+
+  /* ---------- the Gaumukh reservoir, its ghats and the little hall over the spring ---------- */
+  { const m = new Masonry(0.06), [cx, cz, hx, hz, Y] = TANK, steps = (x, z, ry, w, y1, n, tr = 0.42) => { m.at(x, 0, z, ry); const h = (y1 - (Y - 2)) ; for (let i = 0; i < n; i++) m.block(w, h * (n - i) / n, tr + 0.02, 0, Y - 2, (i + 0.5) * tr); }; steps(cx + 5, cz - hz - 1.2, 0, 22, Y + 2.6, 14); steps(cx + hx + 1.4, cz - 2, -E, 18, Y + 2.2, 12);
+    // Up the cliff from the ghat to the temples.
+    { const n = low ? 30 : 60, y0 = Y + 2.6; for (let i = 0; i < n; i++) m.at(cx + hx + 2 - i * 19 / n, 0, cz - hz - 3).block(19 / n + 0.03, 5, 3.0, 0, y0 + (i + 1) * (-y0) / n - 5, 0); for (let i = 0; i < 10; i++) m.at(cx + hx + 2 - (i + 0.5) * 1.9, y0 + (i + 1) * (-y0) / 10 - 0.7, cz - hz - 1.55).block(1.92, 1.6, 0.4); }
+    // Walls of the tank on the side of the cliff.
+    m.at(cx - hx - 0.6, Y - 3, cz).block(1.8, 4.2, hz * 2 + 4); m.at(cx, Y - 3, cz + hz + 0.6).block(hx * 2 + 4, 4.4, 1.8); part(m.mesh(S.chittor), 'gaumukh'); const p = new Masonry(0.02); nagara(D.K, p, 'gaumukh', cx - 12, Y + 1.5, cz - hz - 3.2, 0, 2.0, 9.5, { low: true }); porch(D.K, p, 'gaumukh', cx - 12, Y + 1.2, cz - hz + 0.3, 0, 3.6, 3.4, 0.4, 2.4, { rise: 1.0, steps: 3, stair: false }); p.at(cx - 12, Y - 3, cz - hz - 1).block(6, 4.4, 8); part(p.mesh(S.chittor), 'gaumukh');
+    const wm = surface(mat('#46542f', 0.07, 0, { envMapIntensity: 0.4 }), 'water'); wm.userData.wave = [1.2, 0.2, 0.006]; wm.userData.reflect = true; const w = new THREE.Mesh(new THREE.PlaneGeometry(hx * 2 + 3, hz * 2 + 3).rotateX(-E), wm); w.position.set(cx, Y, cz); part(w, 'gaumukh'); }
+
+  /* ---------- Rana Kumbha's palace: roofless, its south front still hung with balconies ---------- */
+  { const K = D.K, key = 'kumbha', b = new House(), r = new Masonry(0.09), [X, Z] = PAL, brown = '#8a6a52', win = (x, y, z, w, h, a = 0) => { K.opening(x, y, z, w, h, a); b.at(x, y, z, a).c('#7d6048').frame(-w / 2 - 0.16, w / 2 + 0.16, -0.12, h + 0.16, 0.16, 0.08); b.block(w + 0.7, 0.1, 0.5, 0, h + 0.22, 0.2); };
+    // Four blocks side by side: [x0, x1, how far forward, top of the rubble, top, balconies [x, y]].
+    const Bk = [[-26, -17, 0.8, 9.2, 13.6, [[-21.5, 7.6], [-21.5, 11.0]]], [-17, -9, 0, 6.2, 12.4, []], [-9, 9, 0.5, 5.4, 16.2, [[0, 6.2], [0, 10.6], [5.8, 9.2], [5.8, 13.0]]], [9, 18, 0, 8.6, 8.8, []]];
+    for (const [x0, x1, fw, hr, H, J] of Bk) { const D0 = 11, w = x1 - x0, xc = X + (x0 + x1) / 2, zc = Z - D0 / 2 + fw, zf = Z + fw; r.at(xc, 0, zc).block(w, hr + 1.5, D0, 0, -1.5, 0); r.block(w + 0.2, 0.22, D0 + 0.24, 0, hr * 0.42, 0); if (H > hr + 1) { b.c(brown).at(xc, hr, zc).block(w - 0.1, H - hr, D0 - 0.1); b.c('#6f5542').block(w + 0.3, 0.2, D0 + 0.3, 0, 0, 0).block(w + 0.3, 0.2, D0 + 0.3, 0, (H - hr) * 0.5, 0); eaves(b, w - 0.1, D0 - 0.1, H - hr - 0.1, 0.8, { free: true }); }
+      for (const q of [0, E, -E, PI]) { const L = q % PI === 0 ? w : D0; r.at(xc + Math.sin(q) * (q % PI ? w / 2 - 0.2 : D0 / 2 - 0.2), H, zc + Math.cos(q) * (q % PI ? w / 2 - 0.2 : D0 / 2 - 0.2), q).block(L, 0.3, 0.4); const M0 = r.m.clone(), mg = Math.round(L / 0.62); for (let i = 0; i < mg; i++) { const v = V(-L / 2 + (i + 0.5) * L / mg, 0.28, 0).applyMatrix4(M0); K.put('merlon', key, v.x, v.y, v.z, [0.6, 0.72, 0.6], q); } }
+      const cells = Math.max(2, Math.round(w / 3.4)); for (let i = 0; i < cells; i++) { const x = x0 + (i + 0.5) * w / cells; for (const [y, ww, hh] of [[hr + 0.9, 0.9, 1.15], [hr + (H - hr) * 0.5 + 0.9, 0.8, 1.05]]) if (y + hh < H - 0.8 && !J.some(([jx, jy]) => Math.abs(jx - x) < 1.6)) win(X + x, y, zf - 0.04, ww, hh); }
+      for (const [jx, jy] of J) K.put(jy + 5 > H || J.filter((q) => q[0] === jx).length < 2 ? 'jharokha' : 'balcony', key, X + jx, jy, zf - 0.05, 1, 0); }
+    win(X - 3, 0.6, Z + 0.51, 1.3, 1.8); win(X + 6, 0.8, Z + 0.51, 1.0, 1.5); win(X + 13.5, 5.2, Z + 0.02, 0.8, 1.0); for (const [x, y] of [[-22, 3.6], [-13, 3.3], [12, 3.0], [3, 3.5]]) K.opening(X + x, y, Z + (x < -17 ? 0.82 : x > 9 || x < -9 ? 0.02 : 0.52), 0.35, 0.4, 0);
+    { const d = new Masonry(0.02); d.at(X + 4.5, 0, Z - 4.6).turned([[3.6, 16.2], [3.7, 16.8], [3.55, 17.6], [2.9, 18.5], [1.8, 19.2], [0.7, 19.6], [0.35, 19.7], [0.4, 19.95], [0, 20.4]], { seg: low ? 24 : 64, ribs: 16, amp: 0.03 }); part(worn(d, S.plaster), key); }
+    for (const [x, y, z, s] of [[-21.5, 14.0, -3, 1.0], [-32, 6.6, -2, 1.15], [-39, 6.2, -2, 1.1], [-13, 12.8, -8, 0.9]]) K.put('chhatri', key, X + x, y, Z + z, s, 0); r.at(X - 32, -1, Z - 2).block(3.4, 7.6, 3.4); r.at(X - 39, -1, Z - 2).block(3.4, 7.2, 3.4); part(worn(b, S.plaster), key); part(r.mesh(S.chittor), key);
+    // The rooms behind and the courts before it, broken down to their walls.
+    const L = [[-44, -2, -26, -2, 5.6], [18, -1, 34, -1, 6.4], [34, -1, 34, -30, 5.6], [-44, -2, -44, -34, 5.4], [-44, -34, 34, -34, 6.2], [-24, -12, -24, -34, 5.6], [-6, -12, -6, -34, 6.4], [12, -12, 12, -34, 5], [-24, -22, -6, -22, 5.6], [12, -22, 34, -22, 4.8], [-36, 12, -14, 12, 3.4], [-36, 12, -36, -2, 3.6], [14, 14, 30, 14, 2.6], [30, 14, 30, -1, 3.4]]; L.forEach(([a, c, d, e, h], i) => { const l = Math.hypot(d - a, e - c); W.broken('ruins', X + a, Z + c, X + d, Z + e, h, { seed: i + 2, t: 1.0, doors: l > 9 ? [[l * 0.45, 1.6, 2.5]] : [] }); }); }
+
+  /* ---------- the water palace that bears Padmini's name ---------- */
+  { const K = D.K, key = 'padmini', b = new House(), [cx, cz, , , Y] = POOL, cream = '#d6c8a4', X = cx, Z = cz, w = 21, d = 15, h = 6.2, y0 = Y - 2, y1 = Y + h;
+    b.c('#8f8371').at(X, y0, Z).block(w + 0.5, 3.4, d + 0.5, 0, 0, 0, { taper: 0.2 }); b.c(cream).at(X, Y + 1.3, Z).block(w, h - 1.3 - 1.7, d); b.block(w + 0.3, 0.16, d + 0.3, 0, h - 3.0, 0); b.c('#c4b592').at(X, y1 - 1.6, Z).loft([[-w / 2, d / 2], [w / 2, d / 2], [w / 2, -d / 2], [-w / 2, -d / 2]], [{ y: 0, o: 0 }, { y: 1.5, o: 0 }, { y: 1.5, o: -0.4 }, { y: 0, o: -0.4 }]); b.c('#9b8f78').at(X, y1 - 1.6, Z).block(w - 0.7, 0.05, d - 0.7);
+    for (const q of FACES4) { const L = q % PI === 0 ? w : d, o = q % PI === 0 ? d / 2 : w / 2, u = Math.sin(q), v = Math.cos(q); for (let i = 0, n = Math.round(L / 0.95); i < n; i++) { const l = -L / 2 + (i + 0.5) * L / n; K.opening(X + u * o + v * l, y1 - 1.1, Z + v * o - u * l, 0.36, 0.5, q); } for (let i = 0, n = Math.round(L / 0.5); i < n; i++) { const l = -L / 2 + (i + 0.5) * L / n; K.put('merlon2', key, X + u * (o - 0.2) + v * l, y1 - 0.12, Z + v * (o - 0.2) - u * l, [0.48, 0.5, 0.4], q); }
+      for (const l of q % PI === 0 ? [-2.4, 6] : [0]) { b.at(X + u * o + v * l, Y + 1.0, Z + v * o - u * l, q); const A2 = arch(0.95, 1.7, 2.6, 8); b.c('#b9a067').rect(-0.95, 0.95, 0, 1.7, 0.02).face([...A2, [0.95, 1.7], [-0.95, 1.7]], 0.02); b.c('#e0d3b2').archivolt(A2, 0, 0.22, 0, 0.1); K.opening(X + u * (o + 0.02) + v * l, Y + 1.0, Z + v * (o + 0.02) - u * l, 1.0, 1.9, q); } }
+    // The three-storeyed block at one corner, with its kiosk, and the domed room at the other.
+    const tx = X - w / 2 + 5.6, tz = Z - d / 2 + 4.6, tw = 7.6, td = 6.6; b.c(cream).at(tx, y1 - 1.6, tz).block(tw, 5.6, td).block(tw + 0.24, 0.16, td + 0.24, 0, 1.7, 0); b.c('#a89b82').block(tw, 2.0, td, 0, 5.6, 0); eaves(b.c('#cfc2a2'), tw, td, 5.72, 0.55, { free: true }); for (const q of FACES4) { const o = q % PI === 0 ? td / 2 : tw / 2; win2(K, b, tx + Math.sin(q) * o, y1 + 1.0, tz + Math.cos(q) * o, q); const L = q % PI === 0 ? tw : td; for (let i = 0, n = Math.round(L / 0.5); i < n; i++) { const l = -L / 2 + (i + 0.5) * L / n; K.put('merlon2', key, tx + Math.sin(q) * (o - 0.15) + Math.cos(q) * l, y1 + 5.9, tz + Math.cos(q) * (o - 0.15) - Math.sin(q) * l, [0.48, 0.45, 0.3], q); } } K.put('kioskw', key, tx - tw / 2 + 1.0, y1 + 3.9, tz + td / 2 - 1.0, [1.05, 1.25, 1.05], 0); K.put('jharokhaw', key, tx - tw / 2 + 0.02, y1 + 0.4, tz + 1.2, 0.95, -E);
+    const dx = X + w / 2 - 4.4, dz = Z - d / 2 + 4.4; b.c(cream).at(dx, y1 - 1.6, dz).block(6.4, 3.2, 6.4); eaves(b.c('#b9ab8c'), 6.4, 6.4, 3.2, 0.6, { free: true }); b.block(6.2, 0.7, 6.2, 0, 3.2, 0); b.c('#7d7363').turned([[2.7, 3.9], [2.75, 4.3], [2.55, 5.1], [1.9, 5.8], [0.9, 6.25], [0.35, 6.35], [0.55, 6.5], [0.2, 6.75], [0.35, 6.95], [0, 7.5]], { seg: low ? 24 : 56 }); b.at(); part(worn(b, S.limewash), key);
+    const st = new Masonry(0.04); st.at(X - w / 2 - 0.2, 0, Z + 3.5, -E); for (let i = 0; i < 9; i++) st.block(2.2, 3.2 - i * 0.34, 0.42, 0, y0, (i + 0.5) * 0.42); st.at(X + 2, y0, Z + d / 2 + 1.1).block(9, 2.9, 2.2); part(st.mesh(S.chittor), key);
+    const wm = surface(mat('#4d5230', 0.06, 0, { envMapIntensity: 0.4 }), 'water'); wm.userData.wave = [1.4, 0.2, 0.008]; const s = new THREE.Mesh(new THREE.PlaneGeometry(POOL[2] * 2 + 10, POOL[3] * 2 + 10).rotateX(-E), wm); s.position.set(cx, Y, cz); part(s, 'pool'); }
+
+  /* ---------- the wall round the plateau, its bastions and Ram Pol ---------- */
+  { const step = low ? 5 : 2.6, n = Math.round(1150 / step), pts = Array.from({ length: n + 1 }, (_, i) => LOOP(-i / n * 2 * PI)), near = (x, z) => Math.hypot(x - GATE[0], z - GATE[1]) < 7.5; const i0 = pts.findIndex(([x, z]) => near(x, z)); let run = []; const path = [...pts.slice(i0), ...pts.slice(1, i0 + 1)].filter(([x, z]) => !near(x, z)); run = path; const Y = W.wall('wall', run, { H: 4.6, T: 2.6, sink: 5, smooth: 8, batter: 0.13 });
+    const every = Math.round(38 / step); for (let i = Math.round(every * 0.6); i < run.length - every * 0.4; i += every) { const [x, z] = run[i], a = Math.atan2(x - 40, z + 10); if (i % (every * 1) === 0 || true) W.bastion('bastions', x + Math.sin(a) * 1.4, z + Math.cos(a) * 1.4, 4.4, Y[i] + 0.5, { taper: 0.12, drum: 3 }); }
+    const r = GATE[2], gx = GATE[0], gz = GATE[1], u = Math.sin(r), v = Math.cos(r), gy = land(gx, gz), m = new House(), D2 = 8, off = (l, o) => [gx + u * o + v * l, gz + v * o - u * l]; m.worn = 0.05; gatehouse(m, gx, gy, gz, r, 11, 9.2, D2, 4.0, 5.8); part(m.mesh(S.chittor), 'rampol'); const M = new Masonry(0.03); M.at(gx, gy + 9.2, gz, r).loft([[-5.5, 4], [5.5, 4], [5.5, -4], [-5.5, -4]], [{ y: -0.3, o: 0.02 }, { y: -0.4, o: 0.9 }, { y: -0.28, o: 0.93 }, { y: 0.1, o: 0.05 }, { y: 0.12, o: 0.05, r: { l: C.petals } }, { y: 0.7, o: 0.08 }]); part(M.mesh(S.chittor), 'rampol'); const mg = 11; for (const s of [-1, 1]) for (let i = 0; i < mg; i++) { const [x, z] = off(-5.5 + i + 0.5, s * 3.9); D.K.put('merlon', 'rampol', x, gy + 9.85, z, [1, 1.1, 0.9], s > 0 ? r : r + PI); } for (const s of [-1, 1]) { const [x, z] = off(s * 3.6, 4.0); D.K.put('jharokha', 'rampol', x, gy + 5.4, z, 1, r); W.bastion('rampol', ...off(s * 8.6, 2.6), 4.2, gy + 7.4, { taper: 0.1 }); const [kx, kz] = off(s * 4, 0); D.K.put('chhatri', 'rampol', kx, gy + 9.9, kz, 1.1, r); }
+    // A guardhouse arcade inside the gate, and the parapet of the road that climbs to it.
+    { const q = GATE[3], tr = Fort.line(q, 3), out = tr.map(([x, z], i) => { const a = tr[Math.max(0, i - 1)], c = tr[Math.min(tr.length - 1, i + 1)], l = Math.hypot(c[0] - a[0], c[1] - a[1]); return [x + (c[1] - a[1]) / l * 4.3 * GATE[4], z - (c[0] - a[0]) / l * 4.3 * GATE[4]]; }); W.wall('road', GATE[4] > 0 ? out : out.reverse(), { H: 0.2, T: 1.1, par: 0.7, mh: 0.9, sink: 5, merlons: true }); }
+    W.mesh((o, key) => part(o, key), () => S.chittor); }
+
+  part(at(flag(2.6, M.saffron), 36.1, 25.6, -70), 'flag'); { const p = new Masonry(0); p.at(36, 0, -70).turned([[0.05, 22], [0.04, 26.4], [0, 26.5]], { seg: 6 }); part(p.mesh(new THREE.MeshStandardMaterial({ color: '#57483a', roughness: 0.8 })), 'flag'); }
+  const dark = new THREE.MeshStandardMaterial({ color: '#0a0807', roughness: 1 }); dark.userData.surface = 'real';
+  const mg = merlonGeometry(low, 0.4), J = jharokha(low);
+  for (const { T, K, m } of [A, B, D]) { T.flush((o, key) => part(o, key)); K.flush({ mini: [miniRekha(low), m], pillar: [porchPillar(low), m], pil: [pilaster(low), m], jali: [screen(3), S.kirti], screen: [screen(3), S.chittor], chhatri: [dressSmooth(kiosk(low, { r: 1.3, h: 2.3 })), m], jharokha: [dressSmooth(J), m], balcony: [dressSmooth(jharokha(low, { dome: false })), m], merlon: [mg, m], merlon2: [mg, S.limewash], kioskw: [dressSmooth(kiosk(low, { r: 0.8, h: 2.0 })), S.limewash], jharokhaw: [J, S.limewash] }, part, dark); }
+  await addDetails(g, { low });
+  return { lifelike: true, site: SITE, north: [0, -1], hour: 15.8, views: VIEWS, parts: NAMES, group: g, focus: f, frame: [-72, -14, -60, 44, 37, 112], view: [-0.5, 0.2, 1], zoom: 0.5, target: [-18, 5, 40], fog: 9, minElevation: 0.02 };
 }
-// The rim of the top at scale e: the point at angle t.
-const rim = (t, e) => { const c = Math.cos(t), s = Math.sin(t); return [(L / 2) * e * Math.sign(c) * Math.sqrt(Math.abs(c)), (W / 2) * e * Math.sign(s) * Math.sqrt(Math.abs(s))]; };
-// The z of the south rim at x (scale e).
-export const rimZ = (x, e = 0.97) => (W / 2) * e * Math.pow(Math.max(0, 1 - (Math.abs(x) / ((L / 2) * e)) ** 4), 0.25);
+function win2(K, b, x, y, z, q) { K.opening(x, y, z, 0.75, 1.3, q); b.c('#e0d3b2').at(x, y, z, q).frame(-0.55, 0.55, -0.15, 1.45, 0.14, 0.07); }
 
-export function buildChittorgarh() {
-  const g = new THREE.Group(), f = new THREE.Group();
-  g.add(f);
-  g.add(box(1600, 0.2, 900, mat('#9c9a63', 0.95)));
-  g.add(heightField(1100, 520, detail.low ? 150 : 230, chittor, { rock: ['#7b7055', '#8a7f62', '#6f6550'], cover: '#8f8c5c', steep: 0.8, band: 8 }));
-  // The walls round the rim, 6 m high, with a bastion every 60 m or so; open at the Ram Pol.
-  const segs = [], towers = [], N = 240;
-  let run = 0;
-  for (let k = 0; k < N; k++) {
-    const [x0, z0] = rim((k / N) * Math.PI * 2, 0.97), [x1, z1] = rim(((k + 1) / N) * Math.PI * 2, 0.97), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, len = Math.hypot(x1 - x0, z1 - z0);
-    run += len;
-    if (mz > 0 && Math.abs(mx - RAMPOL) < 9) continue;
-    segs.push([mx, H - 2, mz, len + 0.4, 8, 2.4, Math.atan2(z0 - z1, x1 - x0)]);
-    if (run > 60) { towers.push([mx, H - 2, mz, 7, 10, 7]); run = 0; }
-  }
-  f.add(inst(unitBox(), segs, STONE), inst(unitCyl(12), towers, STONE));
-  // Battlements on the walls and the bastions: parapets, merlons, string courses and arrow slits.
-  f.add(rampart(segs, STONE, { trim: RUIN, size: 0.8, kerb: false, boxes: 4 }), bastionCrowns(towers.map(([x, y, z, w, h]) => [x, y + h, z, w / 2]), STONE, { trim: RUIN, size: 0.8, seg: 12 }));
-  f.add(at(fortGate(16, 11, 7, 4.5, 7.5, { m: STONE, trim: RUIN, box: true, towers: { r: 3, h: 12, cap: 'dome', seg: 16 } }), RAMPOL, H, rimZ(RAMPOL)));
-  // The way up: a road in switchbacks up the south face from the plain to the Ram Pol, through
-  // the seven gates (pols): Padan Pol at its foot, then one at each turn.
-  const zAt = (x, y) => { let lo = rimZ(x, 1.0), hi = 260; for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (chittor(x, m) > y) lo = m; else hi = m; } return (lo + hi) / 2; };
-  const legs = [[-110, -320], [-320, -150], [-150, -310], [-310, -170], [-170, -300], [-300, RAMPOL]], road = [], pols = [];
-  legs.forEach(([x0, x1], i) => {
-    const y0 = 2 + (i / legs.length) * (H - 2), y1 = 2 + ((i + 1) / legs.length) * (H - 2), n = Math.ceil(Math.abs(x1 - x0) / 5);
-    let prev = null;
-    for (let k = 0; k <= n; k++) {
-      const t = k / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, z = i === legs.length - 1 && k === n ? rimZ(RAMPOL) + 5 : zAt(x, y);
-      if (prev) {
-        const mx = (x + prev[0]) / 2, mz = (z + prev[2]) / 2, top = Math.max(y, prev[1]), lo = Math.min(chittor(mx, mz), top) - 3;
-        road.push([mx, lo, mz, Math.hypot(x - prev[0], z - prev[2]) + 0.6, top - lo, 6, Math.atan2(prev[2] - z, x - prev[0])]);
-      }
-      prev = [x, y, z];
-    }
-    pols.push([x0, y0, zAt(x0, y0), Math.sign(x1 - x0)]);
-  });
-  g.add(inst(unitBox(), road, RUIN));
-  for (const [x, y, z, dir] of pols) g.add(at(fortGate(10, 8, 6, 3.6, 5.6, { m: STONE, trim: RUIN, box: true }), x + dir * 8, y, z).rotateY(dir * Math.PI / 2));
-  // Vijay Stambh, Rana Kumbha's palace ruins, and Padmini's palace in its pool
-  f.add(at(vijayStambh(), VS[0], H, VS[1]));
-  const ruins = [];
-  for (const [x, z, w, d, h] of RUINS) ruins.push([x, H, z, w, h, d]);
-  f.add(inst(unitBox(), ruins, RUIN));
-  f.add(part('mahal', box(40, 0.6, 30, M.water, PP[0], H, PP[1]), box(10, 6, 8, mat('#efe7d6', 0.85), PP[0], H + 0.6, PP[1]), at(hemi(3, mat('#efe7d6', 0.85), 16), PP[0], H + 6.6, PP[1])));
-  addDetails(f, g);
-  // The home view matches the best-known photograph: the Vijay Stambh on the plateau.
-  return { views: VIEWS, parts: NAMES, group: g, focus: f, view: [0.35, 0.14, 1], zoom: 0.1, target: [-40, 108, 0] };
-}
-
-// This monument's own names for its components (js/anatomy-ui.js): the Anatomy view lists these
-// first, under the name and with the note given here, then the rest under their general terms.
 const NAMES = [
-  { key: 'mahal', kind: 'mahal', name: 'Padmini’s Palace', note: 'The small white palace standing in its pool.' },
-  { key: 'gateway', kind: 'gateway', name: 'The seven pols', note: 'Seven gates on the road up the hill, from Padan Pol at the foot to Ram Pol at the top.' },
+  { key: 'vijay', kind: 'tower', name: 'Vijay Stambh, the Tower of Victory', count: 1, at: [[0, 22, 0, 30]], note: 'Rana Kumbha’s tower of 1448, 37.2 m high in nine storeys. It is dedicated to Vishnu, and gods and goddesses cover it inside and out. Its dome is a later addition.' },
+  { key: 'terrace', kind: 'plinth', name: 'Terrace', count: 1, at: [[7, 1.6, 7, 8]], note: 'The tower’s square platform, railed with pierced stone.' },
+  { key: 'samiddheshwar', kind: 'mandapa', name: 'Samiddheshwar Temple', count: 1, at: [[-16, 9, 39, 14]], note: 'A temple of Shiva founded in the 11th century and restored in 1428, with a porch on three sides of its hall.' },
+  { key: 'gaumukh', kind: 'tank', name: 'Gaumukh reservoir', count: 1, at: [[TANK[0], TANK[4] + 1, TANK[1], 24]], note: 'The “cow’s mouth”: a spring falls from the cliff into a tank at the very edge of the hill. Its water let the fort hold out in a siege.' },
+  { key: 'wall', kind: 'rampart', name: 'Fort wall', count: 1, at: [[-62, 3, 20, 14], [-66, 3, -40, 14]], note: 'It follows the edge of the cliff for about 13 km. The model’s circuit is about 1.1 km.' },
+  { key: 'bastions', kind: 'bastion', name: 'Bastions', count: 1, at: [[-66, 4, 8, 9]], note: 'Round towers from which the foot of the wall could be watched.' },
+  { key: 'rampol', kind: 'gateway', name: 'Ram Pol', count: 1, at: [[GATE[0], 6, GATE[1], 14]], note: 'The last and greatest of the seven gates on the climb from the town.' },
+  { key: 'road', kind: 'parapet', name: 'Road to the gate', count: 1, at: [[GATE[0] - 14, -4, GATE[1] - 14, 10]], note: 'The way up the west side of the hill, behind its own parapet.' },
+  { key: 'kumbha', kind: 'mahal', name: 'Rana Kumbha’s palace', count: 1, at: [[PAL[0], 10, PAL[1], 24]], note: 'The old royal palace, enlarged by Rana Kumbha in the 15th century. Udaipur’s founder, Udai Singh, was born here.' },
+  { key: 'ruins', kind: 'ruin', name: 'Ruined courts', count: 1, at: [[PAL[0] + 22, 4, PAL[1] - 18, 16]], note: 'Roofless rooms behind the palace front.' },
+  { key: 'kumbhashyam', kind: 'shikhara', name: 'Kumbha Shyam Temple', count: 1, at: [[34, 14, -70, 16]], note: 'A temple of Vishnu, rebuilt by Rana Kumbha in 1448.' },
+  { key: 'kirti', kind: 'tower', name: 'Kirti Stambh, the Tower of Fame', count: 1, at: [[KS[0], 13, KS[1], 18]], note: 'A Jain tower about 22 m high, older than the other by two or three centuries, dedicated to Adinath. It stands on the far, eastern side of the hill; here it is brought near.' },
+  { key: 'jaintemple', kind: 'shikhara', name: 'Jain temple', count: 1, at: [[KS[0] - 1, 8, KS[1] - 17, 12]], note: 'The temple beside the Tower of Fame.' },
+  { key: 'padmini', kind: 'pavilion', name: 'Padmini’s palace', count: 1, at: [[POOL[0], 5, POOL[1], 18]], note: 'A small white palace standing in a pool. What is seen today was rebuilt in the 19th century.' },
+  { key: 'pool', kind: 'tank', name: 'Padmini’s pool', count: 1, at: [[POOL[0] + 16, POOL[4], POOL[1] + 14, 16]], note: 'The pool lies between shelves of bare rock, well to the south of the tower in fact.' },
+  { key: 'shrines', kind: 'chhatri', name: 'Shrines and memorials', count: 1, at: [[20, 3, 14, 8], [-24, 3, 18, 8]], note: 'Small temples and memorial kiosks round the Mahasati, the royal cremation ground.' },
+  { key: 'flag', kind: 'flag', name: 'Flag', count: 1, at: [[37, 25.6, -70, 5]], note: 'Over the temple of Vishnu.' },
 ];
-
-// Camera views of this monument's own, beside the standard ones (js/views.js).
 const VIEWS = [
-  { id: 'stambh', name: 'Vijay Stambh', box: [-48, 90, -8, -32, 138, 8], az: 20, el: 6 },
-  { id: 'padmini', name: 'Padmini’s Palace', part: 'mahal', az: 30, el: 18, pad: 2 },
-  { id: 'pol', name: 'Ram Pol', box: [-245, 90, 54, -219, 107, 63], az: 10, el: 8, pad: 1.8 },
-  { id: 'temple', name: 'Temple', box: [-85, 90, 21, -71, 126, 50], az: 60, el: 10, pad: 1.5 },
-  { id: 'plateau', name: 'Whole plateau', az: 10, el: 35 },
+  { id: 'vijay', name: 'Tower of Victory', pos: [-27, 3, 8], target: [0, 18.5, 0], fov: 62 },
+  { id: 'carving', name: 'Its carving', pos: [-9.5, 9, 11.5], target: [0, 10, 0], fov: 58 },
+  { id: 'gaumukh', name: 'Gaumukh reservoir', pos: [-61, 1.5, 116], target: [-18, 5, 40], fov: 58 },
+  { id: 'temple', name: 'Samiddheshwar', pos: [-42, 7, 58], target: [-12, 8, 38], fov: 52 },
+  { id: 'palace', name: 'Kumbha’s palace', pos: [-2, 3.4, -58], target: [-14, 8.5, -98], fov: 60 },
+  { id: 'kirti', name: 'Tower of Fame', pos: [95, 2.4, -38], target: [111, 11.5, -58], fov: 60 },
+  { id: 'padmini', name: 'Padmini’s palace', pos: [POOL[0] - 27, 5.5, POOL[1] + 31], target: [POOL[0], 2.5, POOL[1]], fov: 46 },
+  { id: 'gate', name: 'Ram Pol', pos: [GATE[0] - 25, 3, GATE[1] + 8], target: [GATE[0], 4.5, GATE[1]], fov: 56 },
+  { id: 'cliff', name: 'Along the wall', pos: [-108, 8, 40], target: [-50, -3, -50], fov: 56 },
+  { id: 'over', name: 'From above', pos: [-190, 130, 210], target: [30, -10, -10], fov: 48 },
 ];

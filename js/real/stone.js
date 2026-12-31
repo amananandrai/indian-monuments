@@ -55,11 +55,18 @@ const BODY = /* glsl */ `
   }
   // Blocks: courses about 45 cm deep, the stones of each course cut to their own lengths.
   vec2 fc = abs(N.y) > 0.7 ? p.xz : vec2(dot(p, T), p.y);
-  float row = floor(fc.y / 0.46), rj = rH(vec3(row, 3.0, floor(dot(p, N) * 0.3))), wid = 0.85 + 0.5 * rH(vec3(row, 9.0, 1.0));
+  #ifdef RUBBLE
+  // Undressed stones, small and uneven, laid in rough courses.
+  const float CO = 0.23; fc += vec2(rN(p * 1.7) - 0.5, rN(p * 1.3 + 7.0) - 0.5) * vec2(0.3, 0.2) + (rN(p * 6.0 + 2.0) - 0.5) * 0.05;
+  float row = floor(fc.y / CO), rj = rH(vec3(row, 3.0, floor(dot(p, N) * 0.3))), wid = 0.27 + 0.42 * rH(vec3(row, 9.0, 1.0));
+  #else
+  const float CO = 0.46;
+  float row = floor(fc.y / CO), rj = rH(vec3(row, 3.0, floor(dot(p, N) * 0.3))), wid = 0.85 + 0.5 * rH(vec3(row, 9.0, 1.0));
+  #endif
   float along = fc.x / wid + rj * 7.0, cellx = floor(along);
   float wob = (rN(p * 3.1) - 0.5) * 0.05;
-  vec2 f = vec2(fract(along) * wid, fract(fc.y / 0.46) * 0.46);
-  float ed = min(min(f.x, wid - f.x), min(f.y, 0.46 - f.y)) + wob * 0.35;
+  vec2 f = vec2(fract(along) * wid, fract(fc.y / CO) * CO);
+  float ed = min(min(f.x, wid - f.x), min(f.y, CO - f.y)) + wob * 0.35;
   vec3 cell = vec3(cellx, row, floor(dot(p, N) * 0.5) + 11.0);
   float k1 = rH(cell), k2 = rH(cell + 5.3), k3 = rH(cell + 9.7);
   float blocky = vCav > 0.0 || L > 90.0 ? 0.0 : 1.0;
@@ -94,7 +101,7 @@ const BODY = /* glsl */ `
   float li = smoothstep(0.66, 0.8, rN(p * 2.3 + 11.0) * 0.6 + rN(p * 7.0) * 0.4) * (0.3 + 0.7 * up) * smoothstep(0.35, 0.6, med);
   c = mix(c, vec3(0.42, 0.42, 0.36) * (0.8 + 0.4 * fine), li * uAge.y);
   // Damp and splashed soil at the foot.
-  float foot = 1.0 - smoothstep(0.0, 1.3, p.y + (med - 0.5) * 1.2);
+  float foot = (1.0 - smoothstep(0.0, 1.3, p.y + (med - 0.5) * 1.2)) * smoothstep(-2.4, -0.8, p.y);
   c = mix(c, c * vec3(0.62, 0.66, 0.52), foot * 0.6);
   float hollow = mix(1.0, cav, 0.92);
   c *= mix(vec3(0.42, 0.36, 0.31), vec3(1.0), clamp(hollow, 0.0, 1.0)) * (1.0 + 0.22 * max(0.0, hollow - 0.9));
@@ -104,7 +111,7 @@ const BODY = /* glsl */ `
   if (sShadeOn > 0.5 && N.y > 0.6) {
     vec2 su = vec2((p.x - sShadeBox.x) / sShadeBox.z, 1.0 - (p.z - sShadeBox.y) / sShadeBox.w);
     if (su.x > 0.0 && su.x < 1.0 && su.y > 0.0 && su.y < 1.0) {
-      float at = p.y / ${SHADE_SPAN.toFixed(1)}, ov = max(textureLod(sShadeMap, su, 3.0).r - at, 0.7 * (textureLod(sShadeMap, su, 5.0).r - at));
+      float at = max(p.y, 0.0) / ${SHADE_SPAN.toFixed(1)}, ov = max(textureLod(sShadeMap, su, 3.0).r - at, 0.7 * (textureLod(sShadeMap, su, 5.0).r - at));
       c *= 1.0 - 0.35 * smoothstep(0.03, 0.38, ov);
     }
   }
@@ -146,6 +153,19 @@ const PALETTES = {
   // White marble, handled and garlanded.
   marble: { cA: '#c4bfb4', cB: '#d3cec4', cC: '#bfb6a5', cPale: '#e0dcd3', cCrust: '#7d756a', age: [0.2, 0.04, 0.12, 0.1] },
   // The laterite of its core and its court.
+  // Mewar: the rubble of Chittor's walls and palaces, the red-buff sandstone of its Tower of Victory and the
+  // yellower stone of the older tower; the dark schist of Kumbhalgarh and the grey stone of its temples.
+  chittor: { cA: '#6f5a49', cB: '#8b7460', cC: '#83583f', cPale: '#a8947b', cCrust: '#302a25', age: [0.55, 0.2, 0.55, 1], rubble: true },
+  vijay: { cA: '#93694c', cB: '#ab825f', cC: '#92593f', cPale: '#c2a483', cCrust: '#40332a', age: [0.42, 0.06, 0.3, 0.6] },
+  kirti: { cA: '#a3835a', cB: '#b99a6d', cC: '#9c7146', cPale: '#cdb48c', cCrust: '#4b3c2b', age: [0.38, 0.05, 0.3, 0.45] },
+  kumbhal: { cA: '#5a4e44', cB: '#74675a', cC: '#79523f', cPale: '#948878', cCrust: '#28241f', age: [0.55, 0.22, 0.6, 1], rubble: true },
+  // Their plaster: brown and half gone at Chittor, limewash streaked black, the yellow of the Cloud Palace, and pink.
+  plaster: { cA: '#75594a', cB: '#8a7263', cC: '#65574c', cPale: '#a98d73', cCrust: '#2d2722', age: [0.85, 0.1, 0.4, 0] },
+  limewash: { cA: '#b8a184', cB: '#cbb798', cC: '#b5976c', cPale: '#ddd2b5', cCrust: '#2c2723', age: [0.95, 0.05, 0.15, 0] },
+  badal: { cA: '#bf9f6b', cB: '#cfb486', cC: '#b48f58', cPale: '#dcc9a2', cCrust: '#3f372d', age: [0.5, 0.02, 0.12, 0] },
+  rose: { cA: '#a5765f', cB: '#b58a72', cC: '#9a7459', cPale: '#c9a88f', cCrust: '#40332b', age: [0.55, 0.03, 0.2, 0] },
+  cream: { cA: '#a99a7c', cB: '#bdaf92', cC: '#a48e69', cPale: '#d0c5aa', cCrust: '#37322b', age: [0.6, 0.06, 0.2, 0] },
+  vedi: { cA: '#8e877a', cB: '#a69e8e', cC: '#9a8b75', cPale: '#bdb5a4', cCrust: '#3a3833', age: [0.6, 0.2, 0.4, 0.5] },
   // The yellow Kharodi basalt of the Gateway of India, sooty on its ledges; the buff Bharatpur sandstone of India Gate.
   kharodi: { cA: '#77634a', cB: '#8a7355', cC: '#806347', cPale: '#9f8967', cCrust: '#3b342c', age: [0.34, 0.03, 0.22, 0.55] },
   bharatpur: { cA: '#9b6c4b', cB: '#a87753', cC: '#9d6748', cPale: '#b68a68', cCrust: '#55402f', age: [0.2, 0.02, 0.16, 0.5] },
@@ -169,7 +189,7 @@ export async function stoneMaterials({ parallax = true } = {}) {
   for (const [name, P] of Object.entries(PALETTES)) {
     const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 1.35 });
     m.userData.surface = 'real';
-    m.defines = { ...(parallax ? { PARALLAX: 1 } : {}) };
+    m.defines = { ...(parallax ? { PARALLAX: 1 } : {}), ...(P.rubble ? { RUBBLE: 1 } : {}) };
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { tRel: { value: shared.rel }, tWheel: { value: shared.wheelTex }, tSkin: { value: shared.skin }, tSkinN: { value: shared.skinN }, cA: { value: lin(P.cA) }, cB: { value: lin(P.cB) }, cC: { value: lin(P.cC) }, cPale: { value: lin(P.cPale) }, cCrust: { value: lin(P.cCrust) }, uAge: { value: new THREE.Vector4(...P.age) }, sShadeMap: groundShade.map, sShadeBox: groundShade.box, sShadeOn: groundShade.on });
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>

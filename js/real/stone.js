@@ -136,6 +136,8 @@ const PALETTES = {
   bhubaneswar: { cA: '#6b594c', cB: '#816a5b', cC: '#865f4c', cPale: '#a08c78', cCrust: '#2d2622', age: [0.62, 0.42, 0.65, 0.9] },
   // The black basalt of the Deccan.
   basalt: { cA: '#45403d', cB: '#554e4a', cC: '#51463f', cPale: '#736960', cCrust: '#252120', age: [0.4, 0.14, 0.5, 0.75] },
+  // The Deccan trap of Bhimashankar, washed grey-brown by the monsoon.
+  trap: { cA: '#59514a', cB: '#6b6259', cC: '#60574c', cPale: '#857b6d', cCrust: '#342f2a', age: [0.3, 0.06, 0.25, 0.4] },
   // The buff sandstone of Chunar, near Varanasi, and the red of its older temples.
   chunar: { cA: '#a07d66', cB: '#b48e75', cC: '#aa7f69', cPale: '#c4a48b', cCrust: '#5a473a', age: [0.25, 0.08, 0.25, 0.3] },
   redstone: { cA: '#704538', cB: '#805244', cC: '#6b3f34', cPale: '#96705e', cCrust: '#2f211c', age: [0.4, 0.1, 0.45, 0.6] },

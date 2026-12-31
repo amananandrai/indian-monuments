@@ -1,11 +1,11 @@
 // Each monument's builder is loaded only when the monument is opened: load() fetches its module
 // (and the detail modules it needs) and build() runs it. The list itself carries only the facts, so
-// the map comes up without fetching every model's code first.
+// the home page comes up without fetching every model's code first.
 
 // `year` places a monument on the Historical Atlas of India (https://historical-atlas-of-india.vercel.app), which reads this list with
 // its tools/sync-monuments.mjs: the year it was finished, the year it was begun where the work is given
 // as "from" a date, and a rough year for those dated by century. Negative years are BCE.
-// `sym` picks a map symbol other than the one for the monument's `type` (see GLYPHS in map.js).
+// `lat` sets the height of the sun over the monument; with `lng` it also seeds its clouds.
 export const MONUMENTS = [
   { id: 'taj-mahal', state: 'Uttar Pradesh', lat: 27.1751, lng: 78.0421, type: 'memorial', name: 'Taj Mahal', local: 'ताज महल', lang: 'hi', place: 'Agra, Uttar Pradesh', built: '1632–1653', year: 1653, stat: ['Height', '73 m'], style: 'Mughal', material: 'White Makrana marble', refs: { height: 73 }, load: () => import('./monuments/taj-mahal.js'), fn: 'buildTaj',
     facts: ['Commissioned by Shah Jahan as a tomb for his wife Mumtaz Mahal.', 'The four minarets lean slightly outward, so in an earthquake they would fall away from the tomb.', 'A UNESCO World Heritage Site since 1983.'] },

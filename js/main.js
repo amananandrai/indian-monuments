@@ -17,7 +17,6 @@ import { upgradeTrees, scatterGround } from './parts/realism.js';
 import { naturalize } from './naturalize.js';
 import { loadPhotoTextures } from './textures.js';
 import { MONUMENTS } from './data.js';
-import { createMap } from './map.js';
 import { detail, chooseDetail } from './detail.js';
 import { resetParts, collectParts } from './anatomy.js';
 import { HOME_FOV, viewsFor, resolveView, flight } from './views.js';
@@ -860,7 +859,7 @@ async function select(i, instant = false) {
   prefetch(order[(pos - 1 + order.length) % order.length]);
 }
 
-/* ---------- home: the names, a picture of each, the map ---------- */
+/* ---------- home: the names, a picture of each ---------- */
 const $ = (id) => document.getElementById(id);
 const stageEl = $('stage');
 const byId = new Map(MONUMENTS.map((m, i) => [m.id, i]));
@@ -898,11 +897,9 @@ for (const i of order) {
   b.querySelector('.name').textContent = mo.name;
   b.querySelector('.yr').textContent = when(mo.year);
   b.addEventListener('click', () => showMonument(i, { push: true }));
-  const near = () => { showHero(i); map && map.highlight(mo.id); prefetch(i); }, far = () => map && map.highlight(null);
+  const near = () => { showHero(i); prefetch(i); };
   b.addEventListener('pointerenter', near);
   b.addEventListener('focus', near);
-  b.addEventListener('pointerleave', far);
-  b.addEventListener('blur', far);
   items[i] = b;
   li.append(b);
   list.append(li);
@@ -913,18 +910,6 @@ q.addEventListener('input', () => {
   let n = 0;
   list.querySelectorAll('li').forEach((li) => { li.hidden = !hit(MONUMENTS[+li.dataset.i]); if (!li.hidden) n++; });
   $('q-empty').hidden = n > 0;
-  if (map) map.setFilter(s ? hit : null);
-});
-// The map is drawn the first time it is asked for.
-let map = null;
-$('map-toggle').addEventListener('click', () => {
-  const on = $('mapview').hidden;
-  $('mapview').hidden = !on;
-  $('map-toggle').setAttribute('aria-pressed', String(on));
-  $('map-toggle').textContent = on ? 'Show pictures' : 'Show on a map';
-  $('home').classList.toggle('has-map', on);
-  if (on && !map) map = createMap($('mapview'), MONUMENTS, { onSelect: (id) => showMonument(byId.get(id), { push: true }) });
-  if (on) map.render();
 });
 
 /* ---------- a monument's name, and what there is to say about it ---------- */
@@ -1023,7 +1008,6 @@ function showHome(push = false) {
   showHero(current !== -1 ? current : byId.get('konark-sun-temple'));
   setUrl('', push);
   document.title = 'Indian Monuments';
-  if (map && !$('mapview').hidden) map.render();
 }
 function route() {
   const [id, part = null] = decodeURIComponent(location.hash.slice(1)).split('/');
@@ -1151,7 +1135,7 @@ function paceQuality(now) {
 }
 
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-// The frame loop runs only while a monument is on screen: the map is plain HTML and SVG, and a
+// The frame loop runs only while a monument is on screen: the home page is plain HTML, and a
 // loop left turning behind it would wake the page sixty times a second for nothing.
 let looping = false;
 function startLoop() {
@@ -1191,8 +1175,8 @@ window.setHour = (h) => { clock.hour = h; clock.chosen = true; applySun(); showH
 window.skyReady = () => { if (current === -1) return false; clearTimeout(skyTimer); skyMaker.begin(); let p = null; while (!p) p = skyMaker.step(4); skyMat.uniforms.pano.value = p.texture; return true; };
 route();
 statusEl.hidden = true;
-// Nothing is built while the map shows. The slowest sculpted figures used to be meshed here in
+// Nothing is built while the home page shows. The slowest sculpted figures used to be meshed here in
 // idle moments, to make their monuments' first click fast; but meshing blocks the page, for 3 to
-// 17 seconds a figure and longer on a slow machine, so the map froze a few seconds after it opened
+// 17 seconds a figure and longer on a slow machine, so the page froze a few seconds after it opened
 // and browsers offered to close the tab. A figure is now meshed when its monument is opened,
 // behind the Loading notice.

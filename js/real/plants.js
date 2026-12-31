@@ -184,7 +184,7 @@ export function farWoods(renderer, kit, places, tones = {}) {
   const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1.1, 1.1).translate(0, 0.52, 0), R = rng(12);
   g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('normal', q.attributes.normal); g.setAttribute('uv', q.attributes.uv);
   const a = new Float32Array(places.length * 4), k = new Float32Array(places.length * 2);
-  places.forEach(([x, z, h, kind], i) => { a.set([x, 0, z, h], i * 4); k.set([names.indexOf(kind), R()], i * 2); });
+  places.forEach(([x, z, h, kind, y = 0], i) => { a.set([x, y, z, h], i * 4); k.set([names.indexOf(kind), R()], i * 2); });
   g.setAttribute('at4', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('kd', new THREE.InstancedBufferAttribute(k, 2)); g.instanceCount = places.length;
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.receiveShadow = false; o.castShadow = false; o.userData.dressing = o.userData.noAO = true;
   return o;

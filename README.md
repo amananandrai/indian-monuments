@@ -54,8 +54,9 @@ bastion counts as a piece). Links open the model on the live site.
 
 Konark, the Taj Mahal, the Red Fort, the Meenakshi Temple, the Victoria Memorial, the Vittala and
 Virupaksha temples at Hampi, Lepakshi, Pattadakal, the Lingaraja, Trimbakeshwar, Kashi Vishwanath,
-Dwarkadhish, Bhimashankar and Nageshwar are rebuilt in the new manner, and the Gateway of India, India Gate,
-Charminar, the Sanchi Stupa and the Ram Mandir were added in it; the other five have the new light and sky and still their plainer models.
+Dwarkadhish, Bhimashankar and Nageshwar, and the forts of Chittorgarh and Kumbhalgarh, are rebuilt in the new
+manner, and the Gateway of India, India Gate, Charminar, the Sanchi Stupa and the Ram Mandir were added in it;
+the other three have the new light and sky and still their plainer models.
 
 - **Carving:** friezes, wheels, animals and dancers are sculpted as fields and baked to maps and
   compact meshes (`tools/bake`), then laid on masonry that weathers by position: crust, lichen, damp.

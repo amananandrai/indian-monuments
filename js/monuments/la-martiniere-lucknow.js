@@ -1,152 +1,141 @@
 import * as THREE from 'three';
-import { M, mat, box, cyl, mesh, at, onFace, FACES, hemi, curvedBand, inst, unitBox, chhatri, ribbed } from '../helpers.js';
-import { mergeByMaterial, windowFrame, lettering } from '../parts/components.js';
-import { arcadeSkin, cellRow } from '../parts/mughal.js';
-import { grandStair } from '../parts/doorways.js';
-import { addDetails } from '../details/la-martiniere-lucknow.js';
+import { tag } from '../anatomy.js';
+import { flag, M, at, mat } from '../helpers.js';
 import { detail } from '../detail.js';
+import { surface } from '../surface.js';
+import { lion } from '../parts/animals.js';
+import { allegory } from '../parts/figures.js';
+import { figureGeo } from '../parts/sculpture.js';
+import { stoneMaterials } from '../real/stone.js';
+import { R } from '../real/dressed.js';
+import { Classical, columnGeometry, balusterGeometry } from '../real/classical.js';
+import { many, box4 } from '../real/southern.js';
+import { House, dressSmooth, letters, round } from '../real/house.js';
+import { addDetails, LAT, LOW, SITE } from '../details/la-martiniere-lucknow.js';
 
-// La Martinière College, Lucknow: Constantia, the country house and tomb of Major-General Claude
-// Martin, begun about 1795 and finished in 1802, two years after his death; a school since 1845.
-// After photographs of the east front: a central block on a high terrace, rising in three
-// diminishing storeys of arcaded stucco, each ringed by a parapet with statues; eight-sided
-// towers stand at the corners of every stage, the lowest carrying great stucco lions, the next
-// domed kiosks, and from the four highest spring two flying arches that cross over the roof and
-// carry the flagstaff. A single-storey arcaded wing curves forward from each side to an
-// eight-sided pavilion (added in the 1840s). In front a broad flight of steps descends from the
-// terrace towards the lake, in which stands the Lat, a fluted column about 40 m high.
-// No survey is published; the measures are taken from photographs against the Lat's height. The
-// east front faces +z. Shared with the detail file through LM.
-export const LM = { PL: 3.5, W1: 50, D1: 34, H1: 13, W2: 30, D2: 24, H2: 9, W3: 17, D3: 15, H3: 7.5, TZ: 33, R: 70, AZ: 60, T0: 0.459, T1: 1.361, NW: 16, WT: 8, WH: 8, WP: 1, LZ: 118 };
-export const STUCCO = mat('#ead9aa', 0.86), WHITE = mat('#f4efe0', 0.82), SHADE = mat('#d3c08e', 0.9);
+// La Martinière College, Lucknow: Constantia, the country house and tomb of Major-General Claude Martin, begun
+// about 1795 and finished about 1802; a school since 1845. After photographs, old and new. The front is east
+// (+z): a hall of seven arches with a battlemented roof, on which stand two round turrets and two great lions;
+// behind it the house of two storeys, a kiosk at each corner and statues along its balustrade; over that the
+// tower, four eight-sided turrets joined by balconies and crowned by crossing arches. Lower blocks stand at
+// either side, and two-storeyed wings curve forward from them. Before it all, broad steps, and in the water the
+// fluted column called the Lat. No survey is published; measures are judged from photographs. North is +x.
+// The terrace is y = 0. Metres.
+const PI = Math.PI, E = PI / 2, V = (x, y, z) => new THREE.Vector3(x, y, z), F4 = [0, E, PI, -E];
+const oct = (r) => { const q = r * Math.tan(PI / 8); return [[-q, r], [q, r], [r, q], [r, -q], [q, -r], [-q, -r], [-r, -q], [-r, q]]; }; // r: to its faces
 
-// One stage of the house, w × d and h high from y0: an arcaded skin on each face (rows of round
-// arches, [sill, width, height, fill]), a cornice, and the low parapet wall round the roof.
-function stage(g, w, d, y0, h, rows, pitch) {
-  const sk = 0.7;
-  g.add(box(w - 2 * sk, h, d - 2 * sk, STUCCO, 0, y0, 0));
-  FACES.forEach((a, i) => {
-    const len = i % 2 ? d - 2 * sk : w, n = Math.round(len / pitch), cells = rows.flatMap(([sill, aw, ah, fill]) => cellRow(n, len / n, sill, aw, ah).map((c) => [...c, i === 2 && fill === 'shutters' ? 'room' : fill]));
-    g.add(onFace(at(arcadeSkin(len, h, cells, sk, STUCCO, { trim: WHITE, pointed: false, ring: !detail.low || i === 0 }), 0, y0, 0), a, (i % 2 ? w : d) / 2 - sk));
-  });
-  g.add(box(w + 1.1, 0.5, d + 1.1, WHITE, 0, y0 + h, 0), box(w + 0.3, 0.35, d + 0.3, WHITE, 0, y0 + h - 1.1, 0), box(w - 0.5, 1.1, d - 0.5, STUCCO, 0, y0 + h + 0.5, 0), box(w - 0.2, 0.2, d - 0.2, WHITE, 0, y0 + h + 1.6, 0));
+export async function buildLaMartiniereLucknow() {
+  const low = detail.low, S = await stoneMaterials({ parallax: !low }), G = S.stucco, W = S.stuccopale, g = new THREE.Group(), f = new THREE.Group(); g.add(f);
+  const part = (o, key) => { if (key) tag(o, key, { keep: true }); f.add(o); return o; }, lay = (b, key, m = G) => { const o = b.mesh(m); dressSmooth(o.geometry); return part(o, key); };
+  const green = new THREE.MeshStandardMaterial({ color: '#2c4d47', roughness: 0.7 }), dark = new THREE.MeshStandardMaterial({ color: '#0d0c0b', roughness: 0.9 }); green.userData.surface = dark.userData.surface = 'real';
+  const gr = new Classical(), gl = new Classical(), sets = new Map(), put = (kind, key, x, y, z, s = 1, ry = 0) => { const id = `${kind}|${key}`; if (!sets.has(id)) sets.set(id, []); sets.get(id).push([x, y, z, s, ry]); };
+  const face = (b, a, dist, lat = 0, cx = 0, cz = 0) => b.at(cx + Math.sin(a) * dist + Math.cos(a) * lat, 0, cz + Math.cos(a) * dist - Math.sin(a) * lat, a);
+  const move = (b, x, y, z) => { b.m = b.m.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)); return b; };
+  // Louvres filling an arched opening of half-width a from y0 up, its springing at ys, laid z deep in b's frame.
+  const louvres = (b, x, y, a, y0, ys, z, top = true) => { const n0 = gr.m; gr.m = b.m.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)); const h = low ? 0.34 : 0.17, yt = ys + (top ? a : 0); gr.face(top ? [[-a, y0], [a, y0], ...round(a, ys, 14).reverse()] : [[-a, y0], [a, y0], [a, yt], [-a, yt]], 0); for (let q = y0 + 0.06; q < yt - 0.12; q += h) { const w = q + h * 0.6 > ys && top ? Math.sqrt(Math.max(0, a * a - (q + h * 0.6 - ys) ** 2)) : a; if (w > 0.15) gr.slab(-w + 0.06, w - 0.06, q, q + h * 0.6, 0, 0.05); } gr.slab(-0.05, 0.05, y0, Math.min(ys, yt), 0, 0.09); gr.m = n0; };
+  // n arched bays on b's present face, from x0 to x1 and y0 to y1. fill: 'louvre', 'open' (a dark doorway under a louvred fan) or 'blind'.
+  const bays = (b, x0, x1, y0, y1, n, { a, ys, sill = 0, fill = 'louvre', d = 0.7, pil = 0, key = 'statues' } = {}) => { const w = (x1 - x0) / n, F = b.m.clone(); for (let i = 0; i < n; i++) { const l = x0 + i * w; b.m = F.clone(); b.archBay(fill === 'blind' ? b : gl, l, l + w, y0, y1, { a, sill, ys, d: fill === 'blind' ? 0.18 : d, door: true, keystone: !low }); b.m = F.clone(); if (fill === 'louvre') louvres(b, l + w / 2, y0, a, sill, ys, -d + 0.06); else if (fill === 'open') louvres(b, l + w / 2, y0, a, ys, ys, -d + 0.1); }
+    if (pil) for (let i = 0; i <= n; i++) for (const s of i === 0 ? [0.5] : i === n ? [-0.5] : [-0.5, 0.5]) { const c = x0 + i * w + s * pil * 1.5; b.m = F.clone(); b.slab(c - pil / 2, c + pil / 2, y0 + 0.5, y1 - 0.45, 0, 0.32).slab(c - pil * 0.62, c + pil * 0.62, y0, y0 + 0.5, 0, 0.44).slab(c - pil * 0.62, c + pil * 0.62, y1 - 0.45, y1, 0, 0.46); } b.m = F; void key; return b; };
+  // A balustrade from (xa, za) to (xb, zb) at y, a pier at each end and every `gap` metres.
+  const rail = (b, key, [xa, za], [xb, zb], y, { h = 1.1, gap = 5, mark = null } = {}) => { const L = Math.hypot(xb - xa, zb - za), ry = Math.atan2(za - zb, xb - xa), cx = (xa + xb) / 2, cz = (za + zb) / 2, k = Math.max(1, Math.round(L / gap)), n = Math.max(1, Math.round(L / (low ? 0.9 : 0.42))); b.at(cx, y, cz, ry).block(L, 0.16, 0.36).block(L, 0.17, 0.42, 0, h - 0.17, 0); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; put('bal', key, xa + (xb - xa) * t, y + 0.16, za + (zb - za) * t, [0.95, (h - 0.33) / 0.8, 0.95]); } for (let i = 0; i <= k; i++) { const x = xa + (xb - xa) * i / k, z = za + (zb - za) * i / k; b.at(x, y, z, ry).block(0.62, h + 0.12, 0.62).block(0.78, 0.16, 0.78, 0, h + 0.12, 0); if (mark) mark(x, y + h + 0.28, z, i, k); } b.at(); };
+  const statue = (x, y, z, ry, h = 2.3, i = 0) => put(i % 2 ? 'muse' : 'youth', 'statues', x, y, z, low ? [h * 0.4, h, h * 0.34] : h / 1.76, ry);
+  const plain = (b, x, z, w, d, y0, y1) => b.at(x, y0, z).block(w, y1 - y0, d);
+
+  /* ---------- the front hall ---------- */
+  { const b = new Classical(), X = 21.5, z0 = 11, z1 = 27, zc = (z0 + z1) / 2, H = 9; face(b, 0, z1); bays(b, -X, X, 0, H, 7, { a: 1.62, ys: 4.3, fill: 'open', d: 1.0, pil: 0.62 }); for (const s of [-1, 1]) { face(b, s * E, X, 0, 0, zc); bays(b, -8, 8, 0, H, 3, { a: 1.4, ys: 4.2, fill: 'louvre', pil: 0.55 }); }
+    b.at(0, 0, zc).entablature(box4(X * 2, z1 - z0), H, 1.4, { deep: 1.3 }); lay(b, 'hall');
+    // The battlements: blocks in two tiers on a corbelled ledge.
+    const c = new Classical(), run = (a, dist, len, cz) => { const n = Math.round(len / 1.75); for (let i = 0; i < n; i++) { const l = -len / 2 + (i + 0.5) * len / n; face(c, a, dist, l, 0, cz); const big = i % 6 === 0; c.block(1.12, big ? 1.35 : 0.95, 0.7, 0, H + 1.75, -0.35); if (big) c.block(1.4, 0.22, 0.95, 0, H + 3.1, -0.35); c.block(0.5, 0.3, 0.5, 0, H + 1.45, 0.02); } face(c, a, dist, 0, 0, cz); c.block(len + 0.4, 0.36, 0.95, 0, H + 1.4, -0.35); }; run(0, z1 + 0.35, X * 2 + 0.6, 0); for (const s of [-1, 1]) run(s * E, X + 0.35, z1 - z0, zc); lay(c, 'battlements', W);
+    // On its roof, a round turret near each corner and a lion beside it.
+    const t = new Classical(), tur = (x, z, y, r, k = 1) => { t.at().lathe([[r * 1.12, y], [r * 1.12, y + 0.5 * k], [r * 1.02, y + 0.6 * k], [r, y + 0.7 * k], [r, y + 1.5 * k], [r * 1.05, y + 1.55 * k], [r * 1.05, y + 1.75 * k], [r * 0.97, y + 1.8 * k], [r * 0.95, y + 3.5 * k], [r * 1.12, y + 3.95 * k], [r * 1.16, y + 4.0 * k], [r * 1.16, y + 4.2 * k], [r * 1.1, y + 4.25 * k], [r * 1.1, y + 5.35 * k], [r * 1.17, y + 5.4 * k], [r * 1.17, y + 5.6 * k], [r * 1.05, y + 5.65 * k], [r * 0.75, y + 6.0 * k], [r * 0.3, y + 6.2 * k], [0, y + 6.25 * k]], { x, z, seg: 48 }); for (let i = 0; i < 12; i++) { const a = i / 12 * 2 * PI; if (i % 2 === 0) { face(gl, a, r * 1.1 + 0.02, 0, x, z); gl.rect(-0.32, 0.32, y + 4.55 * k, y + 5.05 * k, 0); face(t, a, r * 1.08, 0, x, z); t.frame(-0.46, 0.46, y + 4.42 * k, y + 5.18 * k, 0.14, 0.14); face(gl, a, r + 0.02, 0, x, z); gl.face(Array.from({ length: 12 }, (_, j) => [Math.sin(j / 6 * PI) * 0.2, y + 1.1 * k + Math.cos(j / 6 * PI) * 0.2]), 0); } else { face(gl, a, r * 0.965 + 0.02, 0, x, z); gl.rect(-0.12, 0.12, y + 2.2 * k, y + 3.1 * k, 0); } } for (let i = 0; i < 24; i++) { face(t, i / 24 * 2 * PI, r * 0.95, 0, x, z); t.block(0.22, 0.75 * k, 0.45, 0, y + 3.2 * k, 0.1); } t.at(); };
+    for (const s of [-1, 1]) { tur(s * 17.2, 22.6, H + 1.4, 2.7); tur(s * 37.4, 13.6, 5.2, 2.5, 0.95); } lay(t, 'turrets', W);
+    const p = new Classical(); for (const s of [-1, 1]) for (const [x, y, z, k] of [[s * 12.4, H + 1.4, 22.4, 1.95], [s * 33.0, 7.4, 13.0, 1.55]]) { p.at(x, y, z).block(3.0 * k / 1.95, 1.3, 4.0 * k / 1.95).block(3.3 * k / 1.95, 0.2, 4.3 * k / 1.95, 0, 1.3, 0); put('lion', 'lions', x, y + 1.5, z, k, 0); } lay(p, 'lions', W); }
+
+  /* ---------- the house behind it: two storeys, statues round its roof ---------- */
+  { const b = new Classical(), X = 21, Z = 11.5, Y1 = 8.2, Y2 = 9.0, H = 15.6; face(b, PI, Z); bays(b, -X, -8.4, 0, Y1, 3, { a: 1.1, ys: 4.1, pil: 0.45 }); bays(b, -8.4, 8.4, 0, Y1, 3, { a: 1.35, ys: 4.3, pil: 0.0 }); bays(b, 8.4, X, 0, Y1, 3, { a: 1.1, ys: 4.1, pil: 0.45 }); bays(b, -X, X, Y2, H, 9, { a: 1.1, ys: 3.3, sill: 0.9, pil: 0.42 });
+    face(b, 0, Z); bays(b, -X, X, Y2, H, 9, { a: 1.1, ys: 3.3, sill: 1.6, pil: 0.42 }); b.rect(-X, X, 0, Y2, 0); for (const s of [-1, 1]) { face(b, s * E, X); bays(b, -Z, Z, 0, Y1, 5, { a: 1.1, ys: 4.1, pil: 0.42 }); bays(b, -Z, Z, Y2, H, 5, { a: 1.1, ys: 3.3, sill: 0.9, pil: 0.42 }); }
+    b.at().loft(box4(X * 2, Z * 2), [{ y: Y1, o: 0.05 }, { y: Y1 + 0.2, o: 0.12 }, { y: Y1 + 0.3, o: 0.42 }, { y: Y1 + 0.5, o: 0.5 }, { y: Y2 - 0.1, o: 0.2 }, { y: Y2, o: 0 }], { cap: false }); b.at().entablature(box4(X * 2, Z * 2), H, 1.4, { deep: 1.2 });
+    // Pairs of round columns before the middle of the west front.
+    for (const l of [-8.4, -2.8, 2.8, 8.4]) for (const q of [-0.5, 0.5]) { put('col', 'house', l + q, 0.7, -Z - 0.55, [9.5, Y1 - 0.75, 9.5]); } for (const l of [-8.4, -2.8, 2.8, 8.4]) b.at(l, 0, -Z - 0.5).block(2.0, 0.7, 1.1).block(2.0, 0.5, 1.1, 0, Y1 - 0.05, 0); lay(b, 'house');
+    const r = new Classical(), y = H + 1.4, m = (nx, nz) => (x, yy, z, i, k) => { if (i > 0 && i < k) statue(x, yy, z, Math.atan2(nx, nz), 2.3, i); }; rail(r, 'balustrade', [-X + 3.6, Z], [X - 3.6, Z], y, { gap: 4.3, mark: (x, yy, z, i, k) => { if (Math.abs(x) > 9) statue(x, yy, z, 0, 2.3, i); void k; } }); rail(r, 'balustrade', [-X + 3.6, -Z], [X - 3.6, -Z], y, { gap: 4.3, mark: (x, yy, z, i) => { if (Math.abs(x) > 6) statue(x, yy, z, PI, 2.3, i + 1); } }); for (const s of [-1, 1]) rail(r, 'balustrade', [s * X, -Z + 3.6], [s * X, Z - 3.6], y, { gap: 4, mark: m(s, 0) }); lay(r, 'balustrade', W);
+    // The kiosks: round-arched, columned, domed, a figure on each.
+    const k = new Classical(), belfry = (x, z, q, h) => { const w = q * 0.8284; k.at(x, y - 0.1, z).loft(oct(q), [{ y: 0, o: 0.4 }, { y: 0.5, o: 0.4 }, { y: 0.6, o: 0.15 }]); for (let i = 0; i < 8; i++) { const a = i * PI / 4, P = round(w * 0.32, h * 0.62, 10); for (const [d, t] of [[q, 0], [-q + 0.34, PI]]) { k.at(x + Math.sin(a) * (t ? q - 0.34 : q), y + 0.5, z + Math.cos(a) * (t ? q - 0.34 : q), a + t).pierced(-w / 2, w / 2, 0, h, P.map(([u, v]) => [u, v]), 0); void d; if (!t) for (let j = 0; j + 1 < P.length; j++) k.quad(V(P[j + 1][0], P[j + 1][1], 0), V(P[j][0], P[j][1], 0), V(P[j][0], P[j][1], -0.34), V(P[j + 1][0], P[j + 1][1], -0.34), null, 0, 1); if (!t) for (const s of [-1, 1]) k.quad(...(s > 0 ? [V(P[10][0], 0, 0), V(P[10][0], 0, -0.34), V(P[10][0], P[10][1], -0.34), V(P[10][0], P[10][1], 0)] : [V(P[0][0], 0, -0.34), V(P[0][0], 0, 0), V(P[0][0], P[0][1], 0), V(P[0][0], P[0][1], -0.34)]), null, 0, 1); } const c = a + PI / 8, rr = q / Math.cos(PI / 8) + 0.16; put('col', 'kiosks', x + Math.sin(c) * rr, y + 0.5, z + Math.cos(c) * rr, [3.4, h, 3.4]); }
+        const T = y + 0.5 + h; k.at(x, 0, z).loft(oct(q), [{ y: T, o: 0.36 }, { y: T + 0.25, o: 0.36 }, { y: T + 0.3, o: 0.62 }, { y: T + 0.5, o: 0.68 }, { y: T + 0.6, o: 0.15 }]); k.at().turned([[q * 0.96, T + 0.55], [q * 0.98, T + 0.9], [q * 0.92, T + 0.9 + q * 0.35], [q * 0.7, T + 0.9 + q * 0.68], [q * 0.36, T + 0.9 + q * 0.86], [0.3, T + 0.9 + q * 0.9], [0.36, T + 1.05 + q * 0.92], [0.36, T + 1.3 + q * 0.92], [0, T + 1.3 + q * 0.92]], { x, z, seg: low ? 16 : 36, ribs: low ? 0 : 8, amp: 0.05 }); statue(x, T + 1.28 + q * 0.92, z, z > 0 ? 0 : PI, 1.9, x > 0 ? 1 : 0); };
+    for (const s of [-1, 1]) for (const q of [-1, 1]) { belfry(s * (X - 2.1), q * (Z - 2.1), 1.75, 3.7); belfry(s * 13.2, q * 5.2, 1.3, 2.6); } lay(k, 'kiosks', W); }
+
+  /* ---------- the tower: four eight-sided turrets, balconies between them, crossing arches on top ---------- */
+  { const b = new Classical(), c = 5.9, q = 3.05, Y = 17, y1 = 25.6, y2 = 26.5, y3 = 32.2, y4 = 33.3, w = 2 * q * Math.tan(PI / 8), bh = new Classical(); plain(b, 0, 0, 9.4, 9.4, Y - 0.2, y2);
+    for (const s of [-1, 1]) for (const t of [-1, 1]) { const x = s * c, z = t * c; b.at(x, 0, z).loft(oct(q), [{ y: Y, o: 0.35 }, { y: Y + 0.8, o: 0.35 }, { y: Y + 0.95, o: 0.05 }, { y: y1 - 0.6, o: 0 }, { y: y1 - 0.55, o: 0.12 }, { y: y1 - 0.2, o: 0.14 }, { y: y1, o: 0.5 }, { y: y1 + 0.25, o: 0.58 }, { y: y2, o: 0.12 }, { y: y3 - 0.05, o: 0 }]).length; b.at(x, 0, z).entablature(oct(q), y3, 1.1, { deep: 1.2 });
+      for (let i = 0; i < 8; i++) { const a = i * PI / 4, u = Math.sin(a), v = Math.cos(a), inner = u * s < -0.5 && v * t < -0.5; if (inner) continue; const shown = i % 2 === 0; for (const [yy, hh] of [[Y + 1.9, 1.75], [Y + 5.2, 1.6], [y2 + 1.4, 2.2]]) { if ((u * s < -0.5 || v * t < -0.5)) continue; if (shown || (yy > y2 && i % 2)) { face(b, a, q, 0, x, z); b.frame(-0.72, 0.72, yy - 0.16, yy + hh + 0.16, 0.18, 0.12); b.slab(-0.85, 0.85, yy + hh + 0.28, yy + hh + 0.42, 0, 0.26); face(gr, a, q, 0, x, z); gr.rect(-0.56, 0.56, yy, yy + hh, 0.09); for (let e = yy + 0.1; e < yy + hh - 0.1; e += low ? 0.4 : 0.2) gr.slab(-0.5, 0.5, e, e + 0.1, 0.09, 0.04); } }
+        // Pilasters at the angles below, coupled columns above.
+        const cc = a + PI / 8, rr = q / Math.cos(PI / 8); face(b, cc, rr - 0.05, 0, x, z); b.block(0.62, y1 - 1.5 - Y, 0.3, 0, Y + 0.95, 0).block(0.8, 0.4, 0.44, 0, y1 - 0.95, 0).block(1.05, 0.55, 0.62, 0, y2, 0.1).block(1.05, 0.4, 0.62, 0, y3 - 0.38, 0.1); for (const e of [-0.27, 0.27]) put('col', 'tower', x + Math.sin(cc) * (rr + 0.14) + Math.cos(cc) * e, y2 + 0.55, z + Math.cos(cc) * (rr + 0.14) - Math.sin(cc) * e, [4.0, y3 - y2 - 0.9, 4.0], cc); }
+      const O = oct(q + 0.2); for (let i = 0; i < 8; i++) { const [ax, az] = O[i], [bx, bz] = O[(i + 1) % 8]; if ((ax + bx) / 2 * s < -1.5 && (az + bz) / 2 * t < -1.5) continue; rail(b, 'tower', [x + ax, z + az], [x + bx, z + bz], y4, { h: 1.0, gap: 3 }); } }
+    // Between the turrets: three balconies under scalloped awnings, then two open floors.
+    const g0 = c - q; for (const a of F4) { for (const [yy, awn] of [[Y + 2.6, 1], [Y + 5.6, 1], [y2 + 0.0, 0], [y2 + 3.3, 0]]) { face(b, a, c + q - 0.75); b.block(g0 * 2 + 0.1, 0.32, 2.6, 0, yy - 0.32, -1.0).under(g0 * 2, 2.6, 0, yy - 0.32, -1.0); const e = c + q - 0.35; rail(b, 'tower', [Math.sin(a) * e - Math.cos(a) * g0, Math.cos(a) * e + Math.sin(a) * g0], [Math.sin(a) * e + Math.cos(a) * g0, Math.cos(a) * e - Math.sin(a) * g0], yy, { h: 0.95, gap: 9 }); if (awn) { const n = 9, ww = g0 * 2 / n; face(bh, a, c + q - 0.3); for (let i = 0; i < n; i++) { const l = -g0 + (i + 0.5) * ww; const P = round(ww / 2, 0, 8).map(([u, v]) => [l + u, yy + 2.3 - v * 0.7]); for (const [z, r] of [[0, 1], [-0.1, -1]]) { const m0 = bh.m.clone(); bh.m = m0.clone().multiply(new THREE.Matrix4().makeRotationY(r > 0 ? 0 : PI)); bh.face([[l - ww / 2, yy + 2.6], ...P, [l + ww / 2, yy + 2.6]].map(([u, v]) => [u * r, v]), r > 0 ? z : -z); bh.m = m0; } } bh.block(g0 * 2, 0.14, 0.9, 0, yy + 2.55, -0.45); } }
+      face(b, a, c + q - 0.55); b.block(g0 * 2 + 0.1, 0.9, 0.8, 0, y3 - 0.0, -0.4).under(g0 * 2, 0.8, 0, y3, -0.4); face(gl, a, 4.73); gl.rect(-g0 + 0.6, g0 - 0.6, Y + 2.7, Y + 4.9, 0); gl.rect(-g0 + 0.9, g0 - 0.9, Y + 6.1, Y + 8, 0); const e = c + q - 0.6; rail(b, 'tower', [Math.sin(a) * e - Math.cos(a) * g0, Math.cos(a) * e + Math.sin(a) * g0], [Math.sin(a) * e + Math.cos(a) * g0, Math.cos(a) * e - Math.sin(a) * g0], y4 - 0.35, { h: 0.95, gap: 9 }); }
+    face(b, 0, c + q - 0.4); b.block(g0 * 2 + 0.2, 0.62, 0.3, 0, Y + 1.5, 0); const ins = new House(); face(ins, 0, c + q - 0.24); letters(ins, 'LABORE ET CONSTANTIA', 0, Y + 1.66, 0.3, 0.02, { fit: g0 * 2 - 0.4 }); part(ins.mesh(dark), 'tower');
+    lay(b, 'tower'); const o = bh.mesh(W); o.material = W; dressSmooth(o.geometry); part(o, 'tower');
+    // The crown: two broad arches crossing, a balustrade up each edge, the staff where they meet.
+    const k = new Classical(), RA = 5.7, RB = 4.5, n = low ? 14 : 28, P = (t, e) => { const u = PI * (1 - t); return [Math.cos(u) * (RA + e), y4 - 0.4 + Math.sin(u) * (RB + e)]; }; for (const a of [PI / 4, -PI / 4]) { k.at(0, 0, 0, a); for (let i = 0; i < n; i++) { const [p0, p1, o0, o1] = [P(i / n, -0.75), P((i + 1) / n, -0.75), P(i / n, 0), P((i + 1) / n, 0)], z = 0.95, v = (p, zz) => V(p[0], p[1], zz); k.quad(v(p0, z), v(p1, z), v(o1, z), v(o0, z), null, 0, 1); k.quad(v(p1, -z), v(p0, -z), v(o0, -z), v(o1, -z), null, 0, 1); k.quad(v(o0, z), v(o1, z), v(o1, -z), v(o0, -z), null, 0, 1); k.quad(v(p1, z), v(p0, z), v(p0, -z), v(p1, -z), null, 0, 1); }
+      const m = low ? 18 : 40; for (let i = 2; i < m - 1; i++) { const [x, y] = P((i + 0.5) / m, 0); for (const s of [-0.8, 0.8]) { const p = V(x, y - 0.05, s).applyAxisAngle(V(0, 1, 0), a); put('bal', 'crown', p.x, p.y, p.z, [0.9, 0.95, 0.9], a); } } for (let i = 1; i < n - 1; i++) for (const s of [-0.8, 0.8]) { const p0 = P(i / n, 0.8), p1 = P((i + 1) / n, 0.8), v = (p, y, zz) => V(p[0], p[1] + y, zz), z0 = s - 0.18, z1 = s + 0.18; k.quad(v(p0, 0.16, z1), v(p1, 0.16, z1), v(p1, 0.16, z0), v(p0, 0.16, z0), null, 0, 1); k.quad(v(p0, 0, z1), v(p1, 0, z1), v(p1, 0.16, z1), v(p0, 0.16, z1), null, 0, 1); k.quad(v(p1, 0, z0), v(p0, 0, z0), v(p0, 0.16, z0), v(p1, 0.16, z0), null, 0, 1); k.quad(v(p1, 0, z1), v(p0, 0, z1), v(p0, 0, z0), v(p1, 0, z0), null, 0, 1); } }
+    lay(k, 'crown', W); const top = y4 - 0.4 + RB, st = new Classical(); st.at().turned([[0.09, top], [0.07, top + 9], [0, top + 9.1]], { seg: 8 }); part(st.mesh(new THREE.MeshStandardMaterial({ color: '#6b665c', roughness: 0.6 })), 'crown'); part(at(flag(2.2, M.saffron), 0.08, top + 8.6, 0), 'crown'); }
+
+  /* ---------- the lower blocks at either side, and the wings that curve forward ---------- */
+  { const b = new Classical(), r = new Classical(); for (const s of [-1, 1]) { const x0 = 21, x1 = 39, xc = s * 30, w = x1 - x0, z0 = -8, z1 = 13; face(b, 0, z1, 0, xc); b.rect(-w / 2, w / 2, 0, 6, 0); for (const [a, dist, len, cx, cz, n] of [[PI, 8, w, xc, 0, 5], [s * E, 9, z1 - z0, xc, 2.5, 6]]) { face(b, a, dist, 0, cx, cz); bays(b, -len / 2, len / 2, 0, 6, n, { a: 1.05, ys: 3.0, pil: 0.4 }); } face(b, 0, z1, 0, xc); for (let i = 0; i < 3; i++) { b.frame(-8 + i * 5.5, -3.4 + i * 5.5, 4.2, 5.7, 0.2, 0.1); } b.at(xc, 0, 2.5).entablature(box4(w, z1 - z0), 6, 1.2, { deep: 1.1 }); rail(r, 'side', [s * 22.5, z1], [s * 34.6, z1], 7.2, { gap: 4 }); rail(r, 'side', [s * 22, z0], [s * 38.6, z0], 7.2, { gap: 4 }); rail(r, 'side', [s * x1, z0 + 0.4], [s * x1, 10.4], 7.2, { gap: 4 });
+      // The low arcade along their foot, in line with the hall.
+      const n = 9, wa = 18.5 / n, cx = s * 30.75; face(b, 0, 20, 0, cx); b.m = b.m.clone(); bays(b, -9.25, 9.25, 0, 3.3, n, { a: 0.72, ys: 1.9, fill: 'open', d: 0.5 }); void wa; b.at(cx, 0, 16.5).block(18.4, 3.2, 6.0); face(b, s * E, 9.25, 0, cx, 16.5); b.rect(-3.5, 3.5, 0, 3.3, 0.01); b.at(cx, 0, 16.5).loft(box4(18.5, 7), [{ y: 3.28, o: 0.05 }, { y: 3.4, o: 0.35 }, { y: 3.6, o: 0.4 }, { y: 3.8, o: 0.05 }, { y: 4.2, o: 0 }]); } lay(b, 'side'); lay(r, 'side', W);
+    // The wings: arches below, square windows above, stout half-columns between; an arc, then a straight range.
+    const u = new Classical(), CX = 63.5, CZ = 14, RM = 24.5, T = 4.2, H = 8.4; for (const s of [-1, 1]) { const pts = [], n = 17; for (let i = 0; i <= n; i++) { const t = PI * (0.98 - i / n * 1.0); pts.push([CX + Math.cos(t) * RM, CZ - Math.sin(t) * RM]); } for (let i = 1; i <= 7; i++) pts.push([pts[n][0] + (i - 0) * 0 + 0, CZ + 0.4 + i * 0]); pts.length = n + 1; const ex = pts[n]; const line = pts.map(([x, z]) => [s * x, z]);
+        const side = (A, B, out, m) => { for (let i = 0; i + 1 < A.length; i++) { const [p, q] = [A[i], B[i]]; void q; const a0 = A[i], a1 = A[i + 1], L = Math.hypot(a1[0] - a0[0], a1[1] - a0[1]), cx = (a0[0] + a1[0]) / 2, cz = (a0[1] + a1[1]) / 2; let nx = (a1[1] - a0[1]) / L, nz = -(a1[0] - a0[0]) / L; if (nx * out[i][0] + nz * out[i][1] < 0) { nx = -nx; nz = -nz; } void p; void m; const ry = Math.atan2(nx, nz), aa = Math.min(1.25, L * 0.3); u.at(cx, 0, cz, ry); bays(u, -L / 2, L / 2, 0, 4.6, 1, { a: aa, ys: 2.5, fill: 'open', d: 0.9 }); u.at(cx, 0, cz, ry); u.squareBay(gl, -L / 2, L / 2, 4.6, H, { w: 1.2, h: 1.9, sill: 0.8, d: 0.35 }); u.slab(-L / 2, L / 2, 4.45, 4.7, 0, 0.12).slab(-L / 2 - 0.05, L / 2 + 0.05, H - 0.1, H + 0.25, -0.1, 0.45).slab(-L / 2 - 0.05, L / 2 + 0.05, H + 0.25, H + 1.05, -0.35, 0.4).slab(-L / 2 - 0.08, L / 2 + 0.08, H + 1.05, H + 1.2, -0.45, 0.6); for (const e of i === 0 ? [-1, 1] : [ (A[i + 1][0] - cx) * Math.cos(ry) - (A[i + 1][1] - cz) * Math.sin(ry) > 0 ? 1 : -1]) { u.at(cx + Math.cos(ry) * e * L / 2, 0, cz - Math.sin(ry) * e * L / 2, ry); u.lathe([[0.62, 0], [0.62, 0.7], [0.52, 0.8], [0.48, 5.6], [0.6, 5.7], [0.6, 5.95], [0.46, 6.0], [0.46, 6.6]], { seg: low ? 8 : 16 }); u.block(1.15, 0.5, 0.9, 0, 6.6, 0).block(1.0, H - 7.2, 0.7, 0, 7.1, 0).block(1.3, 0.3, 1.0, 0, H - 0.12, 0).block(0.9, 0.95, 0.6, 0, H + 0.25, -0.1); } } };
+        const N = line.map(([x, z]) => { const X = x - s * CX, Z = z - CZ, l = Math.hypot(X, Z); return [X / l, Z / l]; }), off = (d) => line.map(([x, z], i) => [x + N[i][0] * d, z + N[i][1] * d]), mid = (A) => A.slice(0, -1).map((v, i) => [(v[0] + A[i + 1][0]) / 2, (v[1] + A[i + 1][1]) / 2]); side(off(T), off(T), mid(N)); side(off(-T), off(-T), mid(N.map(([a, c]) => [-a, -c]))); const O = off(T), I = off(-T); for (let i = 0; i < n; i++) { const v = (p) => V(p[0], H + 0.4, p[1]); u.at(); const A = [v(I[i]), v(I[i + 1]), v(O[i + 1]), v(O[i])]; s > 0 ? u.quad(A[3], A[2], A[1], A[0]) : u.quad(A[0], A[1], A[2], A[3]); u.quad(A[0], A[1], A[2], A[3]); }
+        // The straight range at the end of the arc, running outward.
+        const m = 7, L = 32, x0 = s * (CX + RM - T), zc = CZ + T + 0.2; const run = (z, out) => { const A = Array.from({ length: m + 1 }, (_, i) => [x0 + s * L * i / m, z]); side(A, A, A.map(() => [0, out])); }; run(zc + T, 1); run(zc - T, -1); for (const x of [x0, x0 + s * L]) { u.at(x, 0, zc, x === x0 ? -s * E : s * E); u.rect(-T, T, 0, H + 1.2, 0); } u.at(x0 + s * L / 2, 0, zc).block(L, 0.1, T * 2, 0, H + 0.3, 0); void ex; }
+    lay(u, 'wings'); }
+
+  /* ---------- the steps, the cannon, and the Lat in its water ---------- */
+  { const b = new Classical(), n = 14, h = -LOW; for (let i = 0; i < n; i++) { const y = -h * (i + 1) / n; b.at(0, -h - 0.6, 40.4 + i * 0.52).block(88 + i * 0.6, y + h + 0.6, 0.54); } for (const s of [-1, 1]) for (let i = 0; i < n; i++) { const y = -h * (i + 1) / n; b.at(s * (44.2 + i * 0.3), -h - 0.6, 37.2 + i * 0.26).block(0.6, y + h + 0.6, 7 + i * 0.5); } b.at(0, -0.6, 36.2).block(88.4, 0.62, 8.2); lay(b, 'steps', W);
+    const br = new THREE.MeshStandardMaterial({ color: '#2b2a27', roughness: 0.45, metalness: 0.7 }); br.userData.surface = 'real'; const c = new Classical(), gun = (x, z, k) => { c.at(x, 1.3 * k, z); const m = c.m.clone(); c.m = m.clone().multiply(new THREE.Matrix4().makeRotationX(E - 0.05)); c.lathe([[0, -1.55 * k], [0.12 * k, -1.5 * k], [0.12 * k, -1.35 * k], [0.36 * k, -1.25 * k], [0.36 * k, -1.1 * k], [0.32 * k, -1.05 * k], [0.29 * k, 0.1 * k], [0.32 * k, 0.12 * k], [0.32 * k, 0.24 * k], [0.26 * k, 0.28 * k], [0.21 * k, 1.8 * k], [0.29 * k, 1.95 * k], [0.29 * k, 2.1 * k], [0.13 * k, 2.1 * k], [0.13 * k, 1.8 * k]], { seg: 20 }); c.m = m.clone(); for (const s of [-1, 1]) { c.block(0.14 * k, 0.5 * k, 2.6 * k, s * 0.45 * k, -0.55 * k, -0.4 * k); c.m = m.clone().multiply(new THREE.Matrix4().makeTranslation(s * 0.72 * k, -0.62 * k, 0.1 * k)).multiply(new THREE.Matrix4().makeRotationZ(E)); c.lathe([[0.68 * k, -0.07 * k], [0.68 * k, 0.07 * k], [0.54 * k, 0.07 * k], [0.54 * k, -0.07 * k], [0.68 * k, -0.07 * k]], { seg: 24 }).lathe([[0.14 * k, -0.12 * k], [0.14 * k, 0.12 * k], [0, 0.12 * k]], { seg: 10 }); const w = c.m.clone(); for (let i = 0; i < 5; i++) { c.m = w.clone().multiply(new THREE.Matrix4().makeRotationY(i * PI / 5)); c.block(0.07 * k, 0.06 * k, 1.2 * k, 0, -0.03 * k, 0); } c.m = m.clone(); } c.block(0.9 * k, 0.2 * k, 0.2 * k, 0, -0.66 * k, 0.1 * k).block(1.6 * k, 0.12 * k, 0.12 * k, 0, -0.68 * k, 0.1 * k); }; gun(0, 34.6, 1.15); for (const s of [-1, 1]) gun(s * 13, 33.6, 1.0); part(c.mesh(br), 'cannon'); }
+  { const b = new Classical(), [X, Z, Y] = LAT, q = (a) => box4(a * 2, a * 2); b.at(X, Y, Z).loft(q(6.4), [{ y: -2, o: 0.4 }, { y: 0.7, o: 0.4 }, { y: 0.75, o: 0.5 }, { y: 1.0, o: 0.5 }]); b.loft(q(4.4), [{ y: 1, o: 0.8 }, { y: 1.5, o: 0.7 }, { y: 1.9, o: 0.3 }, { y: 2.4, o: 0.1 }, { y: 2.5, o: 0 }, { y: 2.9, o: 0 }, { y: 3.4, o: -0.5 }, { y: 7.2, o: -0.65 }, { y: 7.3, o: -0.5, r: { l: R.petals } }, { y: 7.7, o: -0.4 }, { y: 7.9, o: 0.4 }, { y: 8.15, o: 0.5 }, { y: 8.6, o: -0.4 }]); for (const a of F4) { b.at(X + Math.sin(a) * 3.83, Y, Z + Math.cos(a) * 3.83, a).frame(-2.6, 2.6, 4.2, 6.6, 0.25, 0.14); for (const s of [-1, 1]) b.block(1.0, 0.8, 0.4, s * 3.2, 8.6, 0.0); }
+    b.at(X, Y, Z).turned([[3.5, 8.5], [3.55, 8.9], [3.3, 9.3], [2.8, 9.5], [2.9, 9.9], [2.7, 10.3], [2.45, 10.5]], { seg: low ? 24 : 64 }).turned([[2.35, 10.5, 0], [2.3, 10.9, 1], [2.22, 18, 1], [2.08, 26, 1], [1.95, 31.2, 1], [1.95, 31.6, 0]], { seg: low ? 80 : 240, ribs: 20, amp: 0.1 }).turned([[1.95, 31.5], [2.15, 31.65], [2.05, 31.9], [2.15, 32.2], [2.7, 33.0], [2.9, 33.2]], { seg: low ? 20 : 48 }); b.block(6.6, 0.5, 6.6, 0, 33.2, 0).under(6.6, 6.6, 0, 33.2, 0); for (const s of [-1, 1]) for (const t of [-1, 1]) b.at(X, Y, Z).turned([[0.3, 33.7], [0.32, 34.2], [0.16, 34.3], [0.3, 34.7], [0.12, 35.0], [0, 35.4]], { x: s * 2.9, z: t * 2.9, seg: 10 });
+    b.at(X, Y, Z).loft(oct(1.95), [{ y: 33.7, o: 0.25 }, { y: 34.1, o: 0.25 }, { y: 34.2, o: 0 }, { y: 37.2, o: 0 }, { y: 37.3, o: 0.2 }, { y: 37.55, o: 0.55 }, { y: 37.75, o: 0.6 }, { y: 37.95, o: 0.1 }]); for (let i = 0; i < 8; i++) { const a = i * PI / 4, ov = Array.from({ length: 16 }, (_, j) => [Math.sin(j / 8 * PI) * 0.45, 35.8 + Math.cos(j / 8 * PI) * 0.8]); gl.at(X + Math.sin(a) * 1.96, Y, Z + Math.cos(a) * 1.96, a).face(ov, 0.01); } b.turned([[1.8, 37.9], [1.9, 38.3], [1.75, 38.9], [1.3, 39.5], [0.7, 39.85], [0.3, 39.95]], { seg: low ? 32 : 96, ribs: 16, amp: 0.07 }).turned([[0.3, 39.9], [0.4, 40.1], [0.15, 40.4], [0.3, 40.8], [0.1, 41.2], [0.2, 41.5], [0, 42.4]], { seg: 14 }); lay(b, 'lat', W);
+    const wm = surface(mat('#4a5640', 0.07, 0, { envMapIntensity: 0.4 }), 'water'); wm.userData.wave = [1.6, 0.25, 0.008]; const s = new THREE.Mesh(new THREE.PlaneGeometry(150, 66).rotateX(-E), wm); s.position.set(0, Y - 0.35, Z + 6); part(s, 'lake'); }
+
+  part(gr.mesh(green), 'shutters'); part(gl.mesh(dark), null);
+  // Statues and lions from the sculpting kit, their hollows kept as shade.
+  const cavity = (geo) => { const q = geo.clone(), c = q.attributes.color; for (const k of Object.keys(q.attributes)) if (!['position', 'normal'].includes(k)) q.deleteAttribute(k); const n = q.attributes.position.count; q.setAttribute('cav', new THREE.Float32BufferAttribute(Array.from({ length: n }, (_, i) => (c ? Math.max(0.2, c.getX(i)) * 0.86 : 0.84)), 1)); return q; };
+  const plainM = M.plain || mat('#cfc3a8', 0.8), lg = lion(low ? 1 : 1.3, plainM).children[1], muse = low ? figureGeo('robed') : allegory('muse', { right: 'raised', left: 'chest' }, plainM, 0.03).mesh.geometry, youth = low ? muse : allegory('grace', { right: 'forward', left: 'down' }, plainM, 0.03).mesh.geometry, lgeo = cavity(lg.geometry); lgeo.translate(0, -0.45, 0);
+  const kinds = { bal: dressSmooth(balusterGeometry(low)), col: dressSmooth(columnGeometry(0.055, low)), muse: cavity(muse), youth: cavity(youth), lion: lgeo };
+  for (const [id, l] of sets) { const [kind, key] = id.split('|'); part(many(kinds[kind], kind === 'col' && key === 'house' ? G : W, l), key); }
+  await addDetails(g, { low });
+  return { lifelike: true, site: SITE, north: [1, 0], hour: 8.7, views: VIEWS, parts: NAMES, group: g, focus: f, frame: [-46, 0, -13, 46, 40, 44], view: [0.34, 0.09, 1], zoom: 0.62, target: [0, 14, 12], fog: 10, minElevation: 0.02 };
 }
 
-// An eight-sided tower r in radius and h high on y = 0, a flat face to the front: a round-headed
-// window in every face at each of `levels`, string courses, a cornice and a parapet.
-export function octTower(r, h, levels, { ww = r * 0.34, wh = 3 } = {}) {
-  const g = new THREE.Group(), ap = r * Math.cos(Math.PI / 8), oct = (rr, hh, m, y) => { const c = cyl(rr, rr, hh, m, 0, y, 0, 8); c.rotation.y = Math.PI / 8; return c; };
-  g.add(oct(r, h, STUCCO, 0), oct(r + 0.45, 0.45, WHITE, h), oct(r - 0.15, 0.9, STUCCO, h + 0.45), oct(r, 0.18, WHITE, h + 1.35));
-  for (const y of levels) {
-    g.add(oct(r + 0.14, 0.3, WHITE, y - 0.7));
-    for (let k = 0; k < 8; k++) g.add(onFace(at(windowFrame(ww, wh, WHITE, { shape: 'round', frame: Math.min(0.22, ww * 0.14) }), 0, y, 0), (k * Math.PI) / 4, ap + 0.01));
-  }
-  return g;
-}
-
-// A flying arch of the crown: a half ellipse `a` in half-span rising `b`, 1 m square in section,
-// standing over the origin along x.
-function flyingArch(a, b) {
-  const sh = new THREE.Shape(), N = 28, t = 0.9;
-  for (let k = 0; k <= N; k++) { const u = (k / N) * Math.PI; sh[k ? 'lineTo' : 'moveTo'](Math.cos(u) * a, Math.sin(u) * b); }
-  for (let k = N; k >= 0; k--) { const u = (k / N) * Math.PI; sh.lineTo(Math.cos(u) * (a - t), Math.sin(u) * (b - t)); }
-  sh.closePath();
-  return mesh(new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5), WHITE);
-}
-
-// The Lat: an arcaded base of two stages, a tall fluted column on a round plinth, a moulded
-// capital, and a small domed lantern. About 40 m high, standing on y = 0.
-export function lat() {
-  const g = new THREE.Group();
-  g.add(box(13, 1.2, 13, SHADE), box(9.4, 6, 9.4, STUCCO, 0, 1.2, 0), box(11.6, 0.5, 11.6, WHITE, 0, 7.2, 0), box(7.4, 3.6, 7.4, STUCCO, 0, 7.7, 0), box(8.4, 0.45, 8.4, WHITE, 0, 11.3, 0));
-  for (const a of FACES) {
-    g.add(onFace(at(arcadeSkin(10.8, 6, [[0, 0.1, 4.2, 5, 'room']], 0.7, STUCCO, { trim: WHITE, pointed: false }), 0, 1.2, 0), a, 4.7));
-    g.add(onFace(at(windowFrame(1.8, 2.6, WHITE, { shape: 'round' }), 0, 8.2, 0), a, 3.71));
-  }
-  g.add(cyl(3, 3.3, 1.4, STUCCO, 0, 11.75, 0, 24), cyl(2.75, 2.95, 0.5, WHITE, 0, 13.15, 0, 24));
-  g.add(ribbed(cyl(1.95, 2.5, 20.5, STUCCO, 0, 13.65, 0, 40), 20, 0.045));
-  g.add(cyl(2.9, 2.05, 1.1, WHITE, 0, 34.15, 0, 24), box(6, 0.5, 6, WHITE, 0, 35.25, 0));
-  const lan = cyl(1.5, 1.5, 2.4, STUCCO, 0, 35.75, 0, 8);
-  g.add(lan, cyl(1.9, 1.9, 0.3, WHITE, 0, 38.15, 0, 16), at(hemi(1.6, WHITE, 20), 0, 38.45, 0), cyl(0.06, 0.1, 1.6, WHITE, 0, 40, 0, 6));
-  for (let k = 0; k < 8; k++) g.add(onFace(box(0.6, 1.5, 0.06, M.recess, 0, 36.2, 0), (k * Math.PI) / 4 + Math.PI / 8, 1.4));
-  return mergeByMaterial(g);
-}
-
-// The points of a wing's curve: [x, z, nx, nz] at each of its NW + 1 piers, sx = ±1 the side.
-export function wingPts(sx) {
-  const { R, AZ, T0, T1, NW } = LM, pts = [];
-  for (let k = 0; k <= NW; k++) { const t = T0 + ((T1 - T0) * k) / NW; pts.push([sx * R * Math.sin(t), AZ - R * Math.cos(t), sx * Math.sin(t), -Math.cos(t)]); }
-  return pts;
-}
-
-export function buildLaMartiniereLucknow() {
-  const g = new THREE.Group(), f = new THREE.Group(), s = new THREE.Group();
-  g.add(f);
-  const { PL, W1, D1, H1, W2, D2, H2, W3, D3, H3, TZ, R, AZ, T0, T1, NW, WT, WH, WP } = LM, y1 = PL, y2 = PL + H1 + 0.5, y3 = y2 + H2 + 0.5, y4 = y3 + H3 + 0.5;
-
-  /* The terrace: a podium under the house running forward to a parapet, a round bastion at each
-     front corner, and the broad flight down to the lawn. */
-  s.add(box(W1 + 12, PL, TZ + D1 / 2 + 3, SHADE, 0, 0, (TZ - D1 / 2 - 3) / 2), box(W1 + 12.5, 0.3, TZ + D1 / 2 + 3.5, WHITE, 0, PL - 0.28, (TZ - D1 / 2 - 3) / 2));
-  for (const sx of [-1, 1]) s.add(cyl(8, 8.3, PL, SHADE, sx * (W1 / 2 + 6), 0, TZ, 32), cyl(8.25, 8.25, 0.3, WHITE, sx * (W1 / 2 + 6), PL - 0.27, TZ, 32), cyl(7.7, 7.7, 0.9, STUCCO, sx * (W1 / 2 + 6), PL, TZ, 32));
-  f.add(at(grandStair(PL, 24, WHITE, SHADE, { n: 18, tread: 0.5, landing: 0, cheek: 0.9 }), 0, 0, TZ));
-
-  /* The three stages of the house, and the towers at their corners. */
-  stage(s, W1, D1, y1, H1, [[0.4, 2.1, 5.2, 'shutters'], [7.3, 1.9, 4.2, 'shutters']], 3.6);
-  stage(s, W2, D2, y2, H2, [[1.2, 2.0, 5.6, 'shutters']], 3.4);
-  stage(s, W3, D3, y3, H3, [[1.0, 1.8, 4.8, 'jali']], 3.4);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    s.add(at(octTower(5, H1 + 2.6, [1.6, 8.2], { wh: 3.4 }), sx * W1 / 2, y1, sz * D1 / 2));
-    s.add(at(octTower(2.4, H2 + 2.4, [1.6, 6], { wh: 2.6 }), sx * W2 / 2, y2, sz * D2 / 2), at(chhatri(2.5, 5.6, WHITE), sx * W2 / 2, y2 + H2 + 3.75, sz * D2 / 2));
-    s.add(at(octTower(1.7, H3 + 4.2, [1.4, 5.6, 9], { wh: 2.2, ww: 0.75 }), sx * W3 / 2, y3, sz * D3 / 2), at(hemi(1.5, WHITE, 16), sx * W3 / 2, y3 + H3 + 5.55, sz * D3 / 2));
-  }
-  /* The crown: two flying arches between the opposite towers of the top stage, crossing over the
-     roof; at the crossing a block, a small dome and the flagstaff. */
-  const half = Math.hypot(W3, D3) / 2, ang = Math.atan2(D3, W3), cy = y3 + H3 + 3.2, rise = 8.2;
-  for (const e of [-1, 1]) { const a = flyingArch(half, rise); a.rotation.y = e * ang; s.add(at(a, 0, cy, 0)); }
-  s.add(cyl(1.7, 1.7, 0.5, WHITE, 0, cy + rise - 0.2, 0, 8), cyl(1.25, 1.25, 1.5, STUCCO, 0, cy + rise + 0.3, 0, 8), cyl(1.6, 1.6, 0.25, WHITE, 0, cy + rise + 1.8, 0, 16), at(hemi(1.3, WHITE, 20), 0, cy + rise + 2.05, 0), cyl(0.07, 0.11, 6.5, WHITE, 0, cy + rise + 3.3, 0, 6));
-  void y4;
-
-  /* The frontispiece: a bay standing forward on the axis of the first stage, three tall arches
-     below and three above, under an attic with the name of the house. */
-  const fw = 15, fd = 3.2, fh = H1 + 2.2;
-  s.add(box(fw - 1.4, fh, fd, STUCCO, 0, y1, D1 / 2 + fd / 2 - 0.7));
-  s.add(at(arcadeSkin(fw, fh, [...cellRow(3, 4.4, 0, 2.8, 5.8).map((c) => [...c, 'door']), ...cellRow(3, 4.4, 7.3, 2.4, 4.6).map((c) => [...c, 'shutters'])], 0.7, STUCCO, { trim: WHITE, pointed: false }), 0, y1, D1 / 2 + fd - 0.7));
-  s.add(box(fw + 1, 0.5, fd + 1, WHITE, 0, y1 + fh, D1 / 2 + fd / 2), box(fw - 2, 1.9, 1, STUCCO, 0, y1 + fh + 0.5, D1 / 2 + fd - 0.7), box(fw - 1.4, 0.3, 1.4, WHITE, 0, y1 + fh + 2.4, D1 / 2 + fd - 0.7));
-  s.add(at(lettering('CONSTANTIA', 0.95, 0.08, mat('#6f6248', 0.8)), 0, y1 + fh + 0.95, D1 / 2 + fd - 0.19));
-  const pil = [];
-  for (const x of [-fw / 2 + 0.5, -2.2, 2.2, fw / 2 - 0.5]) pil.push([x, y1, D1 / 2 + fd + 0.1, 0.8, fh - 0.2, 0.22]);
-  s.add(inst(unitBox(), pil, WHITE));
-
-  /* The wings: each a curved range one storey high, NW arches towards the forecourt, ending in
-     an eight-sided pavilion of two storeys under a dome. */
-  const backs = [], da = (T1 - T0) / NW, ri = R - WT / 2 + 0.7, top = WP + WH;
-  for (const sx of [-1, 1]) {
-    const pts = wingPts(sx);
-    s.add(curvedBand(pts, -WT / 2 + 0.7, WT / 2, 0, top, STUCCO), curvedBand(pts, -WT / 2 - 0.5, WT / 2 + 0.4, 0, WP, SHADE));
-    s.add(curvedBand(pts, -WT / 2 - 0.35, WT / 2 + 0.35, top, top + 0.45, WHITE), curvedBand(pts, -WT / 2 + 0.3, WT / 2 - 0.3, top + 0.45, top + 1.4, STUCCO), curvedBand(pts, -WT / 2 + 0.15, WT / 2 - 0.15, top + 1.4, top + 1.6, WHITE));
-    for (let k = 0; k < NW; k++) {
-      const t = T0 + (k + 0.5) * da, c = Math.cos(da / 2), nx = -sx * Math.sin(t), nz = Math.cos(t), px = sx * ri * c * Math.sin(t), pz = AZ - ri * c * Math.cos(t);
-      const bay = arcadeSkin(2 * ri * Math.sin(da / 2) + 0.02, WH, [[0, 0.1, 2.7, 6.3, k % 4 === 1 ? 'door' : 'room']], 0.7, STUCCO, { trim: WHITE, pointed: false, ring: !detail.low });
-      bay.rotation.y = Math.atan2(nx, nz);
-      s.add(at(bay, px, WP, pz));
-      const ro = R + WT / 2 + 0.02;
-      backs.push([sx * ro * Math.sin(t), WP + 2.2, AZ - ro * Math.cos(t), 1.5, 3.4, 0.08, Math.atan2(-nx, -nz)]);
-    }
-    const te = T1 + 0.085, ex = sx * R * Math.sin(te), ez = AZ - R * Math.cos(te);
-    s.add(at(octTower(5.6, 12.5, [1.8, 7.6], { wh: 3.4 }), ex, WP, ez), cyl(6.2, 6.4, WP, SHADE, ex, 0, ez, 8).rotateY(Math.PI / 8), cyl(3.9, 3.9, 1.2, STUCCO, ex, WP + 13.85, ez, 16), at(hemi(3.7, WHITE, 28), ex, WP + 15.05, ez), cyl(0.3, 0.45, 1.4, WHITE, ex, WP + 18.7, ez, 8));
-  }
-  s.add(inst(unitBox(), backs, M.recess));
-  f.add(mergeByMaterial(s));
-
-  addDetails(f, g);
-  // From the lawn before the lake, to one side of the Lat: the whole front and both wings.
-  return { views: VIEWS, group: g, focus: f, view: [0.62, 0.1, 1.0], zoom: 0.5 };
-}
-
-// Camera views of this monument's own, beside the standard ones (js/views.js).
+const NAMES = [
+  { key: 'hall', kind: 'hall', name: 'Front hall', count: 1, at: [[0, 5, 27, 22]], note: 'Seven tall arches between paired pilasters, open to the terrace.' },
+  { key: 'battlements', kind: 'parapet', name: 'Battlements', count: 1, at: [[4, 11.4, 27, 9]], note: 'A soldier’s house: the roof of the hall is edged like a fort.' },
+  { key: 'turrets', kind: 'bastion', name: 'Round turrets', count: 4, at: [[-17.2, 13.5, 22.6, 9], [37.4, 8.5, 13.6, 9]], note: 'Look-out towers with slits and a corbelled top.' },
+  { key: 'lions', kind: 'sculpture', name: 'The great lions', count: 4, at: [[12.4, 14, 22.4, 8], [33, 11, 13, 8]], note: 'Lions of stucco sit beside the turrets. A lion with a pennant was Claude Martin’s own emblem.' },
+  { key: 'house', kind: 'hall', name: 'The house', count: 1, at: [[0, 8, -11.5, 24]], note: 'Two storeys behind the hall, with green louvred shutters. Martin lies buried in its vault.' },
+  { key: 'balustrade', kind: 'balustrade', name: 'Balustrade', count: 1, at: [[-15, 17.6, 11.5, 8]], note: 'It runs round the roof of the house, with a statue on nearly every pier.' },
+  { key: 'statues', kind: 'statue', name: 'Statues', count: 1, at: [[14, 19.4, 11.5, 7], [-10, 19.4, 11.5, 7]], note: 'Figures in the classical manner, moulded in stucco.' },
+  { key: 'kiosks', kind: 'pavilion', name: 'Domed kiosks', count: 8, at: [[18.9, 20.5, 9.4, 8]], note: 'Columned kiosks, each with a figure on its dome.' },
+  { key: 'tower', kind: 'tower', name: 'Central tower', count: 1, at: [[0, 25, 8, 20]], note: 'Four eight-sided turrets joined by balconies. The band on the front bears Martin’s motto, Labore et Constantia: by work and constancy.' },
+  { key: 'crown', kind: 'arch', name: 'Crossing arches', count: 1, at: [[0, 36, 0, 10]], note: 'Two broad arches cross above the open top of the tower and carry the flagstaff.' },
+  { key: 'side', kind: 'hall', name: 'Side blocks', count: 2, at: [[30, 5, 20, 16]], note: 'Lower blocks at either side, with a low arcade along the front.' },
+  { key: 'wings', kind: 'hall', name: 'Curved wings', count: 2, at: [[63, 6, -8, 22], [-63, 6, -8, 22]], note: 'Two-storeyed wings that curve forward to embrace the terrace. They were added for the school in the 19th century.' },
+  { key: 'shutters', kind: 'window', name: 'Shutters', count: 1, at: [[-6.1, 5.4, 27, 5]], note: 'Louvres painted green, to let in air and keep out the sun.' },
+  { key: 'steps', kind: 'steps', name: 'Terrace steps', count: 1, at: [[0, -1, 44, 20]], note: 'A very broad flight from the terrace down to the old lake.' },
+  { key: 'cannon', kind: 'sculpture', name: 'Cannon', count: 3, at: [[0, 1.4, 34.6, 6], [13, 1.2, 33.6, 5]], note: 'Old guns stand on the terrace. Martin ran an arsenal and cast cannon and bells in Lucknow.' },
+  { key: 'lat', kind: 'column', name: 'The Lat', count: 1, at: [[LAT[0], 18, LAT[1], 26]], note: 'A fluted column with a small domed lantern, standing in the lake before the house.' },
+  { key: 'lake', kind: 'tank', name: 'Lake', count: 1, at: [[30, LAT[2], LAT[1], 20]], note: 'Shown full, as in photographs of the 1870s.' },
+];
 const VIEWS = [
-  { id: 'eye', name: 'From the lake side', pos: [13, 3.9, 184], target: [0.0, 23, 51], fov: 52 },
-  { id: 'centre', name: 'Central tower', box: [-20, 0, -18, 20, 55, 22], az: 20, el: 6 },
-  { id: 'steps', name: 'Terrace and steps', box: [-28, 0, 14, 28, 20, 44], az: 25, el: 10 },
-  { id: 'site', name: 'Constantia and its wings', box: [-75, 0, -22, 75, 55, 124], az: 30, el: 30, pad: 0.8 },
+  { id: 'entry', name: 'From the steps', pos: [9, 0.4, 64], target: [0, 13, 12], fov: 54 },
+  { id: 'lion', name: 'Lion and turret', pos: [6.5, 14.4, 34], target: [14.5, 13.8, 22.4], fov: 52 },
+  { id: 'tower', name: 'Tower and crown', pos: [15, 24, 33], target: [0, 28, 3], fov: 52 },
+  { id: 'roofs', name: 'Over the roofs', pos: [-34, 26, 30], target: [2, 18, 4], fov: 50 },
+  { id: 'garden', name: 'Garden front', pos: [-3, 2.2, -84], target: [0, 13.5, 0], fov: 52 },
+  { id: 'wing', name: 'Curved wing', pos: [66, 4, 40], target: [60, 4.4, 0], fov: 60 },
+  { id: 'lat', name: 'The Lat', pos: [34, 2, 160], target: [-4, 15, 78], fov: 52 },
+  { id: 'over', name: 'From above', pos: [104, 70, 132], target: [2, 2, 26], fov: 48 },
 ];

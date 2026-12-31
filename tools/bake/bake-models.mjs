@@ -54,6 +54,13 @@ const JOBS = {
       const map = new Map(), keep = [], idx = [...r].map((v) => { if (!map.has(v)) { map.set(v, keep.length); keep.push(v); } return map.get(v); }), o = new THREE.BufferGeometry();
       for (const k of ['position', 'normal', 'color', 'pw']) { const q = g.attributes[k], s = q.itemSize, A = new q.array.constructor(keep.length * s); keep.forEach((v, i) => { for (let c = 0; c < s; c++) A[i * s + c] = q.array[v * s + c]; }); o.setAttribute(k, new THREE.BufferAttribute(A, s, q.normalized)); } o.setIndex(idx); return o; };
     const g = F.shiva(1); console.log(g.map((x) => x.index.count / 3).join()); return pack([thin(g[0], 46000), thin(g[1], 76000), thin(g[2], 36000), thin(g[0], 13000), thin(g[1], 20000), thin(g[2], 9000)]);`,
+  // The Adiyogi bust and its cobra, at two weights, then the lines its mala and third eye follow on the skin.
+  ...Object.fromEntries([['adiyogi', 150000, 7000], ['adiyogi-low', 42000, 1800]].map(([n, N, C]) => [n, `const F = await import('/tools/bake/adiyogi.js'), { MeshoptSimplifier: Z } = await import('/tools/node_modules/meshoptimizer/meshopt_simplifier.js'); await Z.ready;
+    const thin = (g, n) => { const p = g.attributes.position, m = g.attributes.normal, c = g.attributes.color, at = new Float32Array(p.count * 4); for (let i = 0; i < p.count; i++) at.set([m.getX(i), m.getY(i), m.getZ(i), c.getX(i)], i * 4);
+      const [r] = Z.simplifyWithAttributes(new Uint32Array(g.index.array), new Float32Array(p.array), 3, at, 4, [0.3, 0.3, 0.3, 0.15], null, n * 3, 1, []);
+      const map = new Map(), keep = [], idx = [...r].map((v) => { if (!map.has(v)) { map.set(v, keep.length); keep.push(v); } return map.get(v); }), o = new THREE.BufferGeometry();
+      for (const k of ['position', 'normal', 'color']) { const q = g.attributes[k], A = new Float32Array(keep.length * 3); keep.forEach((v, i) => { for (let c = 0; c < 3; c++) A[i * 3 + c] = q.array[v * 3 + c]; }); o.setAttribute(k, new THREE.BufferAttribute(A, 3)); } o.setIndex(idx); return o; };
+    const a = F.adiyogi(${process.env.QUALITY || 1}); return pack([thin(a.bust, ${N}), thin(a.snake, ${C}), a.mala, a.eye]);`])),
   figures: `const F = await import('/tools/bake/figures.js'); return pack(F.FIGURES.map((p) => F.dancerGeo(p, 0.021).clone()));`,
   'figures-low': `const F = await import('/tools/bake/figures.js'); return pack(F.FIGURES.map((p) => F.dancerGeo(p, 0.046).clone()));`,
   beasts: `const A = await import('/js/parts/animals.js'), { M } = await import('/js/helpers.js');

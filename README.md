@@ -53,8 +53,8 @@ bastion counts as a piece). Links open the model on the live site.
 ## The lifelike redesign
 
 Konark, the Taj Mahal, the Red Fort, the Meenakshi Temple, the Victoria Memorial, the Vittala and
-Virupaksha temples at Hampi, Lepakshi and Pattadakal are rebuilt in the new manner; the other eleven have the
-new light and sky and still their plainer models.
+Virupaksha temples at Hampi, Lepakshi, Pattadakal, the Lingaraja and Trimbakeshwar are rebuilt in the new
+manner; the other nine have the new light and sky and still their plainer models.
 
 - **Carving:** friezes, wheels, animals and dancers are sculpted as fields and baked to maps and
   compact meshes (`tools/bake`), then laid on masonry that weathers by position: crust, lichen, damp.
@@ -70,6 +70,8 @@ new light and sky and still their plainer models.
   (`js/real/southern.js`, beasts sculpted in `tools/bake/hampi.js`).
 - **Chalukya temples:** walls of niches and pierced windows, porches, and the storeyed and curved towers of
   Pattadakal (`js/real/chalukya.js`).
+- **Northern towers:** the Odishan curved tower and stepped hall, their miniature towers and niches, and the
+  star-shaped Bhumija tower and stepped domes of the Deccan (`js/real/kalinga.js`).
 - **Light:** the sun stands where it does at the monument's latitude at the hour chosen on the arc, and
   the sky, its clouds, the haze and the exposure follow from it.
 - **Setting:** trees with photographed leaves, coconut palms built leaflet by leaflet, turf in blades.

@@ -23,9 +23,9 @@ export class Masonry {
     return this.p.length / 3 - 1;
   }
   // a, b along the foot, c over b, d over a, seen from outside; cut into lengths of about 1.5 m.
-  quad(a, b, c, d, rl = null, tiles = 0) {
+  quad(a, b, c, d, rl = null, tiles = 0, cuts = 0) {
     N.copy(b).sub(a).cross(B.copy(d).sub(a)).normalize(); if (!isFinite(N.x) || N.lengthSq() < 0.5) return;
-    const n = N.clone(), k = Math.max(1, Math.min(12, Math.round(a.distanceTo(b) / 1.5))), v = [];
+    const n = N.clone(), k = cuts || Math.max(1, Math.min(12, Math.round(a.distanceTo(b) / 1.5))), v = [];
     for (let i = 0; i <= k; i++) { const t = i / k; v.push([this.vert(a.clone().lerp(b, t), n, rl && [t * tiles, 0], rl), this.vert(d.clone().lerp(c, t), n, rl && [t * tiles, 1], rl)]); }
     for (let i = 0; i < k; i++) this.i.push(v[i][0], v[i + 1][0], v[i + 1][1], v[i][0], v[i + 1][1], v[i][1]);
   }
@@ -38,12 +38,13 @@ export class Masonry {
       return new THREE.Vector3(q[0] * s + (n1[0] + n2[0]) * k, y, q[1] * s + (n1[1] + n2[1]) * k);
     });
     // (the outward side of an edge going a → b is its right hand seen from above, z down the page)
-    const R = rings.map(ring);
+    // Each side is cut alike on every ring, so that no cracks open between the courses.
+    const R = rings.map(ring), cuts = plan.map((_, i) => { let m = 0; for (const r of R) m = Math.max(m, r[i].distanceTo(r[(i + 1) % plan.length])); return Math.max(1, Math.min(12, Math.round(m / 1.5))); });
     for (let j = 0; j + 1 < R.length; j++) for (let i = 0; i < plan.length; i++) {
       const k = (i + 1) % plan.length, a = R[j][i], b = R[j][k], c = R[j + 1][k], d = R[j + 1][i], r = rings[j].r;
       let rl = null, t = 0;
       if (r) { const len = a.distanceTo(b), h = d.distanceTo(a); if (len > h * 0.45) { t = Math.max(0.5, Math.round(len / h) / 2); rl = { l: r.l, h, d: r.d ?? h * 0.12 }; } }
-      inward ? this.quad(b, a, d, c, rl, t) : this.quad(a, b, c, d, rl, t);
+      inward ? this.quad(b, a, d, c, rl, t, cuts[i]) : this.quad(a, b, c, d, rl, t, cuts[i]);
     }
     if (cap) this.cap(R[R.length - 1], holes);
     return R;

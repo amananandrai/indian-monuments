@@ -41,7 +41,7 @@ ${GLSL_NOISE}`)
   vec3 c = mix(green, sand * 0.86, bare); c = mix(c, sand * 1.04, path);
   // Laterite and sandstone flags.
   vec2 fl = p / vec2(0.9, 0.6); fl.x += 0.5 * mod(floor(fl.y), 2.0); vec2 ff = fract(fl); float jt = 1.0 - smoothstep(0.02, 0.06, min(min(ff.x, 1.0 - ff.x) * 0.9, min(ff.y, 1.0 - ff.y) * 0.6) + e * 0.02), th = rH(vec3(floor(fl), 2.0));
-  vec3 flag = mix(vec3(0.27, 0.2, 0.15), vec3(0.36, 0.29, 0.22), th) * (0.75 + 0.5 * med) * mix(1.0, clamp(sl, 0.5, 1.5), 0.35) * uStone; flag = mix(flag, mix(green, sand, 0.6) * 0.7, jt * near);
+  vec3 flag = mix(vec3(0.27, 0.2, 0.15), vec3(0.36, 0.29, 0.22), th) * (0.75 + 0.5 * med) * mix(1.0, clamp(sl, 0.5, 1.5), 0.35) * uStone; flag = mix(flag, mix(green, sand, 0.6) * 0.7 * uStone, jt * near);
   c = mix(c, flag, pave);
   if (sShadeOn > 0.5) { vec2 su = vec2((p.x - sShadeBox.x) / sShadeBox.z, 1.0 - (p.y - sShadeBox.y) / sShadeBox.w); if (su.x > 0.0 && su.x < 1.0 && su.y > 0.0 && su.y < 1.0) c *= 1.0 - 0.45 * smoothstep(0.03, 0.4, max(textureLod(sShadeMap, su, 3.0).r, 0.7 * textureLod(sShadeMap, su, 5.0).r)); }
   diffuseColor.rgb = c;

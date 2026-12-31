@@ -6,8 +6,8 @@ import { waterTime, groundShade, SHADE_SPAN } from '../surface.js';
 // canvas (red: path, green: bare soil, blue: stone paving), and the blades of grass near the viewer.
 // centre: where the plan's middle lies; lush: how green the turf is kept (0 to 1).
 // For a hill: geometry (slopes, below), rock (three colours of its beds, bare where it is steep), dry (how far
-// the turf has gone to straw), bald (draws, like plan, where no blades of grass may stand) and scrub (how much of it lies under bushes, seen from far off).
-export async function siteGround({ half, plan, res = 2048, centre = [0, 0], lush = 0, soilTint = '#ffffff', stone = '#ffffff', geometry = null, rock = null, dry = 0, scrub = 0, bald = null }) {
+// the turf has gone to straw), wood (a colour: forest that closes over the slopes above some 12 m), bald (draws, like plan, where no blades of grass may stand) and scrub (how much of it lies under bushes, seen from far off).
+export async function siteGround({ half, plan, res = 2048, centre = [0, 0], lush = 0, soilTint = '#ffffff', stone = '#ffffff', geometry = null, rock = null, dry = 0, scrub = 0, bald = null, wood = null }) {
   const c = document.createElement('canvas'); c.width = c.height = res;
   const x = c.getContext('2d'), k = res / (2 * half);
   x.fillStyle = '#000'; x.fillRect(0, 0, res, res);
@@ -16,13 +16,13 @@ export async function siteGround({ half, plan, res = 2048, centre = [0, 0], lush
   plan(x);
   const mask = new THREE.CanvasTexture(c); mask.flipY = false; mask.colorSpace = THREE.NoColorSpace; mask.anisotropy = 8;
   const [turf, soil, soilN] = await Promise.all([loadTex('turf.webp', { colour: true }), loadTex('soil.webp', { colour: true }), loadTex('soil-n.webp')]);
-  const U = { tMask: { value: mask }, tTurf: { value: turf }, tSoil: { value: soil }, tSoilN: { value: soilN }, uHalf: { value: half }, uMid: { value: new THREE.Vector2(...centre) }, uLush: { value: lush }, uSoil: { value: new THREE.Color(soilTint) }, uStone: { value: new THREE.Color(stone) }, sShadeMap: groundShade.map, sShadeBox: groundShade.box, sShadeOn: groundShade.on, uDry: { value: new THREE.Vector2(dry, scrub) }, uRock: { value: (rock || ['#000', '#000', '#000']).map((h) => new THREE.Color(h)) } };
+  const U = { uWood: { value: new THREE.Vector4(...(wood ? new THREE.Color(wood).toArray() : [0, 0, 0]), wood ? 1 : 0) }, tMask: { value: mask }, tTurf: { value: turf }, tSoil: { value: soil }, tSoilN: { value: soilN }, uHalf: { value: half }, uMid: { value: new THREE.Vector2(...centre) }, uLush: { value: lush }, uSoil: { value: new THREE.Color(soilTint) }, uStone: { value: new THREE.Color(stone) }, sShadeMap: groundShade.map, sShadeBox: groundShade.box, sShadeOn: groundShade.on, uDry: { value: new THREE.Vector2(dry, scrub) }, uRock: { value: (rock || ['#000', '#000', '#000']).map((h) => new THREE.Color(h)) } };
   const m = new THREE.MeshStandardMaterial({ roughness: 1 }); if (geometry) m.defines = { HILL: 1 }; m.userData.surface = 'real';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP; varying vec3 vNw;').replace('#include <project_vertex>', '#include <project_vertex>\n vP = (modelMatrix * vec4(transformed, 1.0)).xyz; vNw = normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vP; uniform sampler2D tMask, tTurf, tSoil, tSoilN, sShadeMap; uniform vec4 sShadeBox; uniform float sShadeOn, uHalf, uLush; uniform vec2 uMid; uniform vec3 uSoil, uStone, uRock[3]; uniform vec2 uDry; varying vec3 vNw; vec3 gN;
+varying vec3 vP; uniform sampler2D tMask, tTurf, tSoil, tSoilN, sShadeMap; uniform vec4 sShadeBox; uniform float sShadeOn, uHalf, uLush; uniform vec2 uMid; uniform vec3 uSoil, uStone, uRock[3]; uniform vec2 uDry; uniform vec4 uWood; varying vec3 vNw; vec3 gN;
 ${GLSL_NOISE}`)
       .replace('#include <color_fragment>', `
   vec2 p = vP.xz; float px = length(fwidth(p)), near = 1.0 - smoothstep(0.02, 0.14, px);
@@ -56,7 +56,7 @@ ${GLSL_NOISE}`)
   float steep = smoothstep(0.2, 0.36, 1.0 - Ng.y + (lump - 0.5) * 0.24) * (1.0 - pave) * (1.0 - path);
   vec3 rk = mix(mix(uRock[0], uRock[1], smoothstep(0.3, 0.7, bed * 0.6 + lump * 0.4)), uRock[2], smoothstep(0.55, 0.8, rF(vP * 0.09 + 5.0) * 0.7 + be2 * 0.35)); rk *= (0.62 + 0.6 * be2) * (0.72 + 0.5 * lump) * (0.86 + 0.28 * grit);
   rk *= 0.45 + 0.75 * smoothstep(0.3, 0.62, rF(vP * vec3(0.22, 0.12, 0.22) + 9.0)); rk *= 1.0 - 0.6 * smoothstep(0.52, 0.8, rN(vec3(p.x * 0.7, vP.y * 0.06, p.y * 0.7)) * 0.7 + lump * 0.35) * smoothstep(0.35, 0.8, 1.0 - Ng.y); rk = mix(rk, green * 0.8, smoothstep(0.6, 0.72, lump + Ng.y * 0.25 - 0.12) * 0.6);
-  c = mix(c, rk, steep); c = mix(c, uStone * vec3(0.3, 0.25, 0.2) * (0.6 + 0.7 * grit), 0.0);
+  c = mix(c, rk, steep); { float crown = rN(vec3(p * 0.16, vP.y * 0.16)) * 0.6 + rN(vec3(p * 0.42, vP.y * 0.42 + 4.0)) * 0.4, gap = smoothstep(0.62, 0.78, rF(vP * 0.011 + 3.0) + (crown - 0.5) * 0.3); c = mix(c, uWood.rgb * (0.35 + 1.25 * crown) * (0.8 + 0.4 * rF(vP * 0.02)), uWood.a * smoothstep(5.0, 34.0, vP.y + (crown - 0.5) * 22.0) * (1.0 - 0.7 * gap)); } c = mix(c, uStone * vec3(0.3, 0.25, 0.2) * (0.6 + 0.7 * grit), 0.0);
   #else
   float steep = 0.0;
   #endif

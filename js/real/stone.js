@@ -165,6 +165,9 @@ const PALETTES = {
   badal: { cA: '#bf9f6b', cB: '#cfb486', cC: '#b48f58', cPale: '#dcc9a2', cCrust: '#3f372d', age: [0.5, 0.02, 0.12, 0] },
   rose: { cA: '#a5765f', cB: '#b58a72', cC: '#9a7459', cPale: '#c9a88f', cCrust: '#40332b', age: [0.55, 0.03, 0.2, 0] },
   cream: { cA: '#a99a7c', cB: '#bdaf92', cC: '#a48e69', cPale: '#d0c5aa', cCrust: '#37322b', age: [0.6, 0.06, 0.2, 0] },
+  // The lime stucco of La Martinière: ochre and cream, black where the rains have run.
+  stucco: { cA: '#b18f6d', cB: '#c8aa86', cC: '#b5895c', cPale: '#d8c8a6', cCrust: '#322b24', age: [0.72, 0.05, 0.16, 0] },
+  stuccopale: { cA: '#b9a68c', cB: '#cbb9a0', cC: '#b89c7c', cPale: '#ddd2b8', cCrust: '#2f2a25', age: [0.9, 0.08, 0.2, 0] },
   vedi: { cA: '#8e877a', cB: '#a69e8e', cC: '#9a8b75', cPale: '#bdb5a4', cCrust: '#3a3833', age: [0.6, 0.2, 0.4, 0.5] },
   // The yellow Kharodi basalt of the Gateway of India, sooty on its ledges; the buff Bharatpur sandstone of India Gate.
   kharodi: { cA: '#77634a', cB: '#8a7355', cC: '#806347', cPale: '#9f8967', cCrust: '#3b342c', age: [0.34, 0.03, 0.22, 0.55] },

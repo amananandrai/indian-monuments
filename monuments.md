@@ -47,7 +47,7 @@ Dwarka, Gujarat · 15th–16th c. · Maru-Gurjara · Limestone · [view in 3D](h
 
 ### Nageshwar Temple
 
-Dwarka, Gujarat · Rebuilt 1990s · Nagara · Pink stone · [view in 3D](https://indian-monuments-delta.vercel.app/#nageshwar-temple)
+Dwarka, Gujarat · Rebuilt 1990s · Nagara · Painted masonry and concrete · [view in 3D](https://indian-monuments-delta.vercel.app/#nageshwar-temple)
 
 ![Nageshwar Temple](assets/views/nageshwar-temple.png)
 

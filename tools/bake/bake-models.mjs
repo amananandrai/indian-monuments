@@ -47,6 +47,13 @@ const JOBS = {
       for (const [k, q] of Object.entries(g.attributes)) { const s = q.itemSize, A = new Float32Array(keep.length * s); keep.forEach((v, i) => { for (let c = 0; c < s; c++) A[i * s + c] = q.getComponent(v, c); }); o.setAttribute(k, new THREE.BufferAttribute(A, s)); } o.setIndex(idx); return o; };
     const y = F.yali(0.03), e = F.elephant(0.055), n = F.nandi();
     return pack([thin(y, 5200, true), thin(y, 1500, true), thin(y, 420, true), thin(e, 9000), thin(e, 1400), thin(n, 9000), thin(n, 1200)].concat((() => { const s = F.naga(0.032); return [thin(s, 16000), thin(s, 2600), thin(n, 26000)]; })()));`,
+  // The seated Shiva of Nageshwar: head, body and seat, at two weights, each vertex with its paint.
+  shiva: `const F = await import('/tools/bake/shiva.js'), { MeshoptSimplifier: Z } = await import('/tools/node_modules/meshoptimizer/meshopt_simplifier.js'); await Z.ready;
+    const thin = (g, n) => { const p = g.attributes.position, m = g.attributes.normal, w = g.attributes.pw, at = new Float32Array(p.count * 6), pos = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { pos.set([p.getX(i), p.getY(i), p.getZ(i)], i * 3); at.set([m.getX(i), m.getY(i), m.getZ(i), w.getX(i), w.getY(i), w.getZ(i)], i * 6); }
+      const [r] = Z.simplifyWithAttributes(new Uint32Array(g.index.array), pos, 3, at, 6, [0.25, 0.25, 0.25, 0.5, 0.5, 0.5], null, n * 3, 1, []);
+      const map = new Map(), keep = [], idx = [...r].map((v) => { if (!map.has(v)) { map.set(v, keep.length); keep.push(v); } return map.get(v); }), o = new THREE.BufferGeometry();
+      for (const k of ['position', 'normal', 'color', 'pw']) { const q = g.attributes[k], s = q.itemSize, A = new q.array.constructor(keep.length * s); keep.forEach((v, i) => { for (let c = 0; c < s; c++) A[i * s + c] = q.array[v * s + c]; }); o.setAttribute(k, new THREE.BufferAttribute(A, s, q.normalized)); } o.setIndex(idx); return o; };
+    const g = F.shiva(1); console.log(g.map((x) => x.index.count / 3).join()); return pack([thin(g[0], 46000), thin(g[1], 76000), thin(g[2], 36000), thin(g[0], 13000), thin(g[1], 20000), thin(g[2], 9000)]);`,
   figures: `const F = await import('/tools/bake/figures.js'); return pack(F.FIGURES.map((p) => F.dancerGeo(p, 0.021).clone()));`,
   'figures-low': `const F = await import('/tools/bake/figures.js'); return pack(F.FIGURES.map((p) => F.dancerGeo(p, 0.046).clone()));`,
   beasts: `const A = await import('/js/parts/animals.js'), { M } = await import('/js/helpers.js');

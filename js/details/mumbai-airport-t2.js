@@ -1,201 +1,108 @@
 import * as THREE from 'three';
-import { M, mat, mesh, box, rng, inst, unitBox, unitCyl, surface, photo, mown } from '../helpers.js';
-import { mergeByMaterial } from '../parts/components.js';
-import { trees, shrubs, scatter, along, townHouses, houseRow } from '../parts/realism.js';
-import { airliner, jetBridge } from '../parts/transport.js';
-import { detail } from '../detail.js';
+import { rng } from '../helpers.js';
+import { many } from '../real/southern.js';
+import { Modern, normals, smooth, tintOf } from '../real/modern.js';
+import { airlinerGeometry, carGeometry } from '../real/vehicles.js';
+import { plantKit, plant, farWoods } from '../real/plants.js';
+import { siteGround } from '../real/ground.js';
+import { town } from '../real/city.js';
+import { ARMS } from '../monuments/mumbai-airport-t2.js';
 
-// Mumbai Terminal 2, finer detail and setting. Under the roof: the coffers, a diagonal lattice of
-// ribs across the whole ceiling, with the coloured glass "eyes" of the peacock's feather set in
-// rings round every column head, and on top of the roof the rings of small skylights over them.
-// The hall's glass hangs in a cable net; its fittings draw a grid of verticals and horizontals
-// over all four fronts (drawn broad enough to hold steady from the forecourt).
-// Before the front, the elevated departures road on its own small flared columns, with a ramp
-// curling down at either end and the arrivals road beneath. Behind and to the sides, the apron:
-// airliners nose-in on the stands along the piers, each on its boarding bridge and lead-in line;
-// floodlight masts; a taxiway and the runway. In front, lawns and palms along the approach roads,
-// and the houses and hotel towers of Sahar beyond.
-const ROOF_Y = 42.5, DECK_Y = 11, COLS_X = [-160, -96, -32, 32, 96, 160], COLS_Z = [84, 50, 16, -18, -52];
-const PIERS = [[150, -86, 0.72, 340, 1], [-150, -86, Math.PI - 0.72, 340, -1], [196, -30, -0.25, 190, -1], [-196, -30, Math.PI + 0.25, 190, 1]];
-const WHITE = surface(mat('#f1f1ee', 0.55), 'none'), RIB = surface(mat('#d9dad6', 0.6), 'none'), NET = surface(mat('#e6e8e8', 0.4, 0.4), 'none');
-const EYE = surface(mat('#1d8f93', 0.2, 0.3, { emissive: '#0a3a3c' }), 'none'), SKY = surface(mat('#3d5361', 0.2, 0.5), 'none');
-const CONCRETE = photo(mat('#c9c6be', 0.9), 'concrete'), APRON = mat('#b3b1ab', 0.95), GLASS_DARK = surface(mat('#2c3d49', 0.15, 0.6), 'none');
-const YELLOW = surface(mat('#e3b520', 0.7), 'none'), PAINT = surface(mat('#eeeae0', 0.7), 'none'), MAST = surface(mat('#8f979c', 0.6, 0.5), 'none');
-const front = (x, inset = 0) => 104 - inset + 16 * (1 - (x / (214 - inset)) ** 2);
-const under = (x, z, inset = 9) => Math.abs(x) < 214 - inset && z > -108 + inset && z < front(x, inset);
+// Round Terminal 2: the departures road and its viaducts, the car park with its hanging planting and the garden on its
+// roof, the stands with aircraft at their bridges, taxiways and the runway, and the suburbs of Andheri and Sahar kept
+// plain. Aircraft wear plain colours, no airline's. The equestrian statue in the garden, the metro works and the
+// smaller airport buildings are left out.
+export const SITE = { land: '#8d8878' };
+const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, DECK = 14, flip = (P) => P.map(([x, z]) => [-x, z]);
+// The road's west edge and inner edge; the viaducts go on north from there, falling to the ground.
+const OUT = [[163, 48.5], [175, 64], [193, 92], [208, 122], [219, 150], [225, 180], [226, 232]], IN = [[128, 122], [152, 126], [180, 135], [196, 148], [205, 163], [209, 184], [209, 232]], FALL = (z) => DECK * (1 - Math.min(1, Math.max(0, (z - 232) / 230)) ** 1.15);
 
-function ceiling(f) {
-  // The lattice: ribs on both diagonals, 5.5 m apart, each cut to the roof's plan.
-  const ribs = [], step = detail.low ? 11 : 5.5, c = Math.SQRT1_2;
-  for (const s of [-1, 1]) for (let o = -330; o <= 330; o += step) {
-    // The line x - s z = o * sqrt 2, walked along its length t.
-    let a = null, b = null;
-    for (let t = -340; t <= 340; t += 1.5) { const x = o * c + t * c, z = s * (t * c - o * c); if (under(x, z)) { if (a === null) a = t; b = t; } }
-    if (a === null || b - a < 4) continue;
-    const t = (a + b) / 2;
-    ribs.push([o * c + t * c, ROOF_Y - 0.42, s * (t * c - o * c), b - a, 0.5, 0.2, -s * Math.PI / 4]);
+export async function addDetails(g, { low, M, part, lay, quiet }) {
+  const Rn = rng(17), seg = low ? 12 : 6;
+
+  /* ---------- the departures road ---------- */
+  const out = smooth(OUT, seg), inn = smooth(IN, seg);
+  { const top = new Modern('#5a5a58'), b = new Modern('#b9b4a8'), plan = [...flip(out), ...[...out].reverse()].length ? [...[...flip(inn)].reverse(), ...inn, ...[...out].reverse(), ...flip(out)] : []; void plan;
+    // One sheet: the outline of the U.
+    const U = [...flip(inn).reverse(), ...inn, ...[...out].reverse(), ...flip(out)]; top.sheet(U, DECK); b.sheet(U, DECK - 1.5, true); part(quiet(top.mesh(M.asphalt)), 'deck');
+    const wall = (L, o = 1) => { b.run(L, [[0, DECK - 1.6], [0.25, DECK - 1.6], [0.25, DECK + 0.95], [-0.2, DECK + 0.95], [-0.2, DECK]]); void o; }; const path = [...flip(inn).reverse(), ...inn].reverse(); wall(out); wall(flip(out).reverse()); b.run(path, [[0, DECK - 1.6], [0, DECK]]);
+    // The viaducts, down to the road.
+    for (const s of [-1, 1]) { const n = low ? 8 : 20; for (let i = 0; i < n; i++) { const a = 232 + i * 230 / n, c = 232 + (i + 1) * 230 / n, [ya, yc] = [FALL(a), FALL(c)], q = (x, y, z) => V(s * x, y, z), F = (A, B, C, D) => (s > 0 ? b.quad(A, B, C, D, null, 0, 1) : b.quad(B, A, D, C, null, 0, 1)); b.c('#5a5a58'); F(q(226, ya, a), q(226, yc, c), q(209, yc, c), q(209, ya, a)); b.c('#b9b4a8'); for (const [x, o] of [[226, 1], [209, -1]]) { const G = o > 0 ? [q(x, ya - 1.6, a), q(x, yc - 1.6, c), q(x, yc + 0.95, c), q(x, ya + 0.95, a)] : [q(x, yc - 1.6, c), q(x, ya - 1.6, a), q(x, ya + 0.95, a), q(x, yc + 0.95, c)], K = G.map((v) => v.clone().setX(v.x - s * o * 0.35)); const face = (A, r) => (s * r < 0 ? b.quad(A[0], A[1], A[2], A[3], null, 0, 1) : b.quad(A[1], A[0], A[3], A[2], null, 0, 1)); face(G, 1); face(K, -1); b.quad(...(s * o < 0 ? [G[3], G[2], K[2], K[3]] : [G[2], G[3], K[3], K[2]]), null, 0, 1); b.quad(...(s * o < 0 ? [G[2], G[3], K[3], K[2]] : [G[3], G[2], K[2], K[3]]), null, 0, 1); }
+        if (ya > 3 && i % 2 === 0) b.at(s * 217.5, 0, a).block(3.2, ya - 1.6, 1.8).block(13, 1.2, 2.2, 0, ya - 2.8, 0).at(); } }
+    // Its piers, and the great columns' shafts on the way to the ground.
+    for (let x = -136; x <= 136; x += 17) for (const z of [56, 76, 116]) b.at(x, 0, z).block(1.6, DECK - 1.6, 1.6); for (const s of [-1, 1]) for (const [x, z] of [[165, 62], [182, 98], [200, 138], [217, 180], [217.5, 214]]) b.at(s * x, 0, z).block(2.6, DECK - 1.6, 2.6);
+    b.at(); lay(b, 'deck', M.concrete); const sh = new Modern('#c9c6bc'); sh.lathe([[2.7, 0], [2.7, DECK]], { seg: 24 }); part(many(sh.geometry(), M.panel, [-4, -3, -2, -1, 0, 1, 2, 3, 4].map((i) => [i * 34, 0, 96])), 'deck');
+    // Kerbs: the pavement before the doors, and two islands between the lanes.
+    const k = new Modern('#b3a691'), isl = [[0, 55, 316, 13], [0, 75.5, 262, 3.2], [0, 96, 290, 7.4]]; for (const [x, z, w, d] of isl) { k.c('#b3a691').at(x, DECK, z).block(w, 0.17, d).c('#d9d5ca'); for (const s of [-1, 1]) if (z > 60 || s > 0) k.block(w, 0.19, 0.28, 0, 0, s * (d / 2 - 0.14)); } k.at(); lay(k, 'deck', M.concrete);
+    // Paint: lanes, crossings and hatching.
+    const p = new Modern('#e6e3da'); for (const z of [65.5, 70, 82, 86.5, 105, 110, 115]) for (let x = -128; x < 128; x += 9) p.sheet([[x, z - 0.08], [x, z + 0.08], [x + 3.2, z + 0.08], [x + 3.2, z - 0.08]], DECK + 0.015); for (const x of [-85, -17, 17, 85]) for (const [z0, z1] of [[62, 73.6], [77.4, 92], [100, 118.5]]) for (let z = z0 + 0.4; z < z1; z += 1.1) p.sheet([[x - 2.2, z], [x - 2.2, z + 0.55], [x + 2.2, z + 0.55], [x + 2.2, z]], DECK + 0.015); part(quiet(p.mesh(M.paint)), null);
+    // Railings of steel on the islands, bollards, and signs over the lanes.
+    const r = new Modern('#c3c8ca'), sg = new Modern(); for (const z of [94.0, 98.0]) for (let i = -4; i < 4; i++) { const x = i * 34 + 17; for (const y of [0.45, 0.75, 1.1]) r.at(x, DECK + 0.17, z).block(22, 0.06, 0.06, 0, y, 0); for (let q = -11; q <= 11; q += low ? 5.5 : 2.2) r.at(x + q, DECK + 0.17, z).block(0.07, 1.12, 0.07); }
+    for (let x = -150; x <= 150; x += low ? 6 : 3) r.at(x, DECK + 0.17, 60.6).block(0.16, 0.9, 0.16); for (const z of [75.5, 96]) for (let i = -3; i <= 3; i += 2) { const x = i * 34 + 11; r.at(x, DECK + 0.17, z).block(0.22, 5.2, 0.22).block(3.6, 0.14, 0.14, 1.6, 5.0, 0); sg.c('#15181a').at(x + 2, DECK + 4.0, z).block(3.4, 1.25, 0.24); for (const s of [-1, 1]) { sg.at(x + 2, DECK + 4.0, z, s > 0 ? 0 : PI); sg.c('#e9a72c'); for (const [a, w] of [[-1.3, 0.7], [-0.4, 0.5]]) for (const y of [0.32, 0.6, 0.88]) sg.rect(a, a + w, y - 0.05, y + 0.05, 0.13); sg.c('#59c3ea').rect(0.55, 1.35, 0.25, 1.0, 0.13).c('#15181a').rect(0.72, 1.18, 0.38, 0.87, 0.14); } } r.at(); sg.at(); part(r.mesh(M.panel), 'deck'); part(sg.mesh(M.panel), 'deck'); }
+
+  /* ---------- the car park and its garden ---------- */
+  const [X0, Z0, Z1, YT] = [204, 127, 222, 13.4], hang = [];
+  { const b = new Modern('#9b968c'), dk = new Modern('#0d0e0f'), F = [0, 3.35, 6.7, 10.05];
+    b.at(0, YT - 1.5, (Z0 + Z1) / 2).block(X0 * 2, 1.5, Z1 - Z0); dk.at(0, 0.02, (Z0 + Z1) / 2 - 3).block(X0 * 2 - 8, YT - 1.6, Z1 - Z0 - 9);
+    // Its north front: solid towers faced in ribs, and between them open floors behind planting troughs.
+    const T = [-196, -118, -40, 40, 118, 196]; for (const x of T) { b.c('#8f8b83').at(x, 0, Z1 - 5).block(15, YT, 10.6); for (let y = 0.5; y < YT - 0.6; y += 1.1) b.c('#a6a29a').block(15.3, 0.62, 10.95, 0, y, 0.05); }
+    for (let i = 0; i + 1 < T.length; i++) { const a = T[i] + 7.5, c = T[i + 1] - 7.5, m = (a + c) / 2, w = c - a; for (const y of F.slice(1)) { b.c('#8d897f').at(m, y - 0.35, Z1 - 5).block(w, 0.4, 10).c('#a39f95').at(m, y - 0.35, Z1 + 0.5).block(w, 0.95, 1.3); for (let x = a + 0.8; x < c; x += low ? 2.6 : 1.25) hang.push([x, y + 0.45, Z1 + 0.7, Rn()]); } b.c('#a39f95').at(m, 0, Z1 + 0.2).block(w, 1.6, 0.6); for (let x = a + 6.3; x < c - 3; x += 11.6) b.c('#97938a').at(x, 0, Z1 - 0.8).block(0.8, YT, 0.8); }
+    for (const s of [-1, 1]) for (const y of F.slice(1)) b.c('#a39f95').at(s * X0, y - 0.35, (Z0 + Z1) / 2).block(0.8, 1.0, Z1 - Z0 - 12);
+    // The parapet, the road along the north edge, and the garden's walls.
+    b.c('#aaa69c').at(0, YT, Z1 + 0.35).block(X0 * 2 + 0.6, 1.05, 0.4); for (const s of [-1, 1]) b.at(s * (X0 + 0.1), YT, (Z0 + Z1) / 2).block(0.4, 1.05, Z1 - Z0); b.at(0, YT, 206.6).block(330, 0.75, 0.5);
+    // The glazed hall over the escalators, and two stair houses.
+    b.c('#c8c4ba').at(0, YT, 163).block(48, 0.6, 28); for (const s of [-1, 1]) b.c('#a6a29a').at(s * 128, YT, 158).block(34, 4.2, 13).c('#c9c5bb').block(37, 0.4, 16, 0, 4.2, 0); b.at(); lay(b, 'garage', M.concrete); dk.at(); lay(dk, 'garage', M.panel);
+    const gl = new THREE.MeshStandardMaterial({ color: '#46575a', roughness: 0.14, envMapIntensity: 1 }); gl.userData.surface = 'real'; const v = new Modern(), n = low ? 8 : 18, arc = (i) => { const t = i / n * PI; return [Math.cos(t) * 12.5, 0.6 + Math.sin(t) * 4.2]; }; for (let i = 0; i < n; i++) { const [a, c] = [arc(i), arc(i + 1)]; v.quad(V(-22, YT + a[1], 163 + a[0]), V(22, YT + a[1], 163 + a[0]), V(22, YT + c[1], 163 + c[0]), V(-22, YT + c[1], 163 + c[0]), null, 0, 1); } for (const s of [-1, 1]) v.at(s * 22, YT, 163, s * PI / 2).face(Array.from({ length: n + 1 }, (_, i) => arc(i)), 0); v.at(); lay(v, 'garage', gl);
+    // Paving, beds and lawns.
+    const pv = new Modern(); pv.c('#8d8577').sheet([[-X0, Z0], [-X0, 206], [X0, 206], [X0, Z0]], YT + 0.02); for (let x = -160; x <= 160; x += 8) pv.c('#756d60').sheet([[x - 0.4, 132], [x - 0.4, 204], [x + 0.4, 204], [x + 0.4, 132]], YT + 0.05); lay(pv, 'garage', M.apron); const rd = new Modern('#58585a'); rd.sheet([[-X0, 207], [-X0, Z1], [X0, Z1], [X0, 207]], YT + 0.03); part(quiet(rd.mesh(M.asphalt)), 'garage'); }
+
+  /* ---------- planting: troughs, hedges, trees ---------- */
+  const leaf = (n, seed) => { const b = new Modern(), R = rng(seed), P = ['#33471a', '#43591f', '#55692a', '#2a3b17']; for (let i = 0; i < n; i++) { const a = R() * 2 * PI, e = R() * 1.9 - 0.5, r = 0.25 + R() * 0.55, c = V(Math.sin(a) * r, e * 0.55, Math.cos(a) * r * 0.7), u = V(Math.cos(a), R() - 0.5, -Math.sin(a)).normalize().multiplyScalar(0.16 + R() * 0.14), w = V(Math.sin(a) * 0.5, 0.8 - R(), Math.cos(a) * 0.5).normalize().multiplyScalar(0.2 + R() * 0.18); b.c(P[Math.floor(R() * 4)]); b.quad(c.clone().sub(u).sub(w), c.clone().add(u).sub(w), c.clone().add(u).add(w), c.clone().sub(u).add(w), null, 0, 1); } return b.geometry(); };
+  const lm = new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide, envMapIntensity: 0.9 }); lm.userData.surface = 'real'; { const src = M.panel; lm.onBeforeCompile = src.onBeforeCompile; lm.customProgramCacheKey = () => 'modern-panel-ds'; }
+  const bush = leaf(low ? 14 : 34, 3), gold = tintOf(leaf(low ? 8 : 20, 5), '#b3a326'), H = hang.map(([x, y, z, r]) => [x, y, z, [1.0, 1.0 + r * 0.7, 0.9], r * 6]); part(many(bush, lm, H), 'garage'); part(many(gold, lm, hang.filter((h, i) => h[1] > 10 ? h[3] > 0.72 : h[1] < 4 && h[3] > 0.6).map(([x, y, z, r]) => [x, y + 0.6, z + 0.15, 0.85 + r * 0.4, r * 9])), 'garage');
+  { const L = []; for (const s of [-1, 1]) for (let x = 34; x < 108; x += low ? 2.4 : 1.3) for (const z of [139, 203.5]) L.push([s * x, YT + 0.5, z, [1.1, 1.05, 1.1], x]); for (let x = -150; x <= 150; x += low ? 3 : 1.5) if (Math.abs(x) > 24) L.push([x, DECK + 0.6, 124.6, [1, 1.1, 1.1], x]); part(many(bush, lm, L), null); }
+  const kit = await plantKit({ low, lift: 1.45 }), T = [[], []], palms = [], flat = []; let q = 0; // flat: trees far enough off to be drawn as pictures
+  for (const s of [-1, 1]) for (let i = 0; i < 13; i++) for (const z of [146, 172, 186, 198]) { const x = 38 + i * 12; if (z < 170 && x > 104 && x < 152) continue; const X = s * (x + Rn() * 1.5), Z = z + Rn(), h = 6.6 + Rn() * 2.2; if (low ? i % 6 === 1 && z > 180 && z < 190 || i % 6 === 4 && z === 172 : z > 150 && (i + (z === 186 ? 1 : 0)) % 2 === 0) T[q++ % 2].push([X, Z, h, YT]); else flat.push([X, Z, h * 0.95, 'cashew', YT]); }
+  for (const s of [-1, 1]) { for (let i = 0; i < (low ? 2 : 6); i++) palms.push([s * (34 + i * (low ? 80 : 30)), 240 + (i % 2) * 3, 8 + Rn() * 3, 0]); for (let i = 0; i < (low ? 1 : 4); i++) palms.push([s * (240 + (i % 2) * 5), 150 + i * 28, 9 + Rn() * 3, 0]); }
+  for (let i = 0; i < 900 && flat.length < (low ? 150 : 190); i++) { const x = (Rn() - 0.5) * 560, z = 236 + Rn() * 230; if (Math.abs(Math.abs(x) - 217) < 14 || Math.abs(z - 262) < 11 || flat.some(([a, c]) => Math.hypot(a - x, c - z) < 10)) continue; flat.push([x, z, 7 + Rn() * 5, Rn() < 0.5 ? 'neem' : 'cashew', 0]); }
+  T.forEach((l, i) => g.add(plant(kit, i ? 'cashew' : 'neem', l, { seed: 5 + i }))); g.add(plant(kit, 'palm', palms, { seed: 9 }));
+
+  /* ---------- the flag, lamps and cars ---------- */
+  { const b = new Modern('#c9cdce'); b.at(62, YT, 188).lathe([[0.3, 0], [0.16, 30], [0, 30.2]], { seg: 10 }); const cl = (u, v) => V(u * 9, 29.6 - v * 6, Math.sin(u * 7.5) * 0.55 * u + v * 0.2 * u), n = low ? 8 : 20, cols = ['#d9772b', '#eceae4', '#2b7a37']; for (const s of [1, -1]) for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) { const p = [cl(i / n, (j + 1) / 3), cl((i + 1) / n, (j + 1) / 3), cl((i + 1) / n, j / 3), cl(i / n, j / 3)]; b.c(cols[j]).quad(...(s > 0 ? p : [p[1], p[0], p[3], p[2]]), null, 0, 1); }
+    // The wheel at its middle, 24 spokes.
+    b.c('#27408b'); for (const s of [1, -1]) for (let i = 0; i < 24; i++) { const a = i / 24 * 2 * PI, c = (i + 1) / 24 * 2 * PI, W = (t, r) => { const u = 0.5 + Math.cos(t) * r / 9, v = 0.5 + Math.sin(t) * r / 6; return cl(u, v).add(V(0, 0, s * 0.04)); }, o = [W(a, 0.72), W(c, 0.72), W(c, 0.86), W(a, 0.86)]; b.quad(...(s < 0 ? o : [o[1], o[0], o[3], o[2]]), null, 0, 1); const e = 0.04, k = [W(a - e, 0.12), W(a + e, 0.12), W(a + e * 0.4, 0.74), W(a - e * 0.4, 0.74)]; b.quad(...(s < 0 ? k : [k[1], k[0], k[3], k[2]]), null, 0, 1); } b.at(); g.add(b.mesh(M.panel));
+    const lp = new Modern('#a9aeb0'); lp.lathe([[0.13, 0], [0.08, 8.6]], { seg: 8 }).block(1.9, 0.1, 0.16, 0.8, 8.55, 0).c('#e9e6da').block(0.8, 0.08, 0.26, 1.5, 8.47, 0); const L = []; for (const s of [-1, 1]) { for (let x = 20; x < 200; x += 30) L.push([s * x, YT, 206.6, 1, -PI / 2]); for (let z = 250; z < 450; z += 32) L.push([s * 226, FALL(z), z, 1, s > 0 ? PI : 0]); } part(quiet(many(lp.geometry(), M.panel, L)), null);
+    const kinds = [['#e9eaea'], ['#e9eaea'], ['#aeb3b6'], ['#2c3034'], ['#7b2321'], ['#17181a', '#e0a81c']], C = kinds.map(() => []), put = (x, y, z, ry) => C[Math.floor(Rn() * kinds.length)].push([x, y, z, 1, ry]);
+    for (const [z, d] of [[63.6, 0.6], [67.8, 0.18], [79.7, 0.5], [84.2, 0.2], [102.4, 0.4], [107.5, 0.16], [112.5, 0.12]]) for (let x = -126; x < 126; x += 6.6) if (Rn() < d && [-85, -17, 17, 85].every((c) => Math.abs(c - x) > 5)) put(x + Rn(), DECK, z, 0); for (let x = -190; x < 190; x += 9) if (Rn() < 0.3) put(x, YT + 0.03, Rn() < 0.5 ? 211.5 : 217, 0); for (const s of [-1, 1]) for (let z = 240; z < 460; z += 13) if (Rn() < 0.4) put(s * (Rn() < 0.5 ? 214 : 221), FALL(z), z, PI / 2); for (let x = -420; x < 420; x += 11) if (Rn() < 0.4) put(x, 0.1, Rn() < 0.5 ? 258 : 266, 0);
+    const cm = M.panel.clone(); cm.onBeforeCompile = M.panel.onBeforeCompile; cm.customProgramCacheKey = M.panel.customProgramCacheKey; cm.userData = { surface: 'real' }; cm.roughness = 0.24; cm.envMapIntensity = 1.2; cm.side = THREE.DoubleSide; C.forEach((l, i) => { if (l.length) g.add(many(carGeometry(kinds[i][0], kinds[i][1] || kinds[i][0], low), cm, l)); });
+
+    /* ---------- stands: bridges, aircraft and their painted lines ---------- */
+    const walls = ARMS.map((a) => { const P = smooth(a.p, 5, true); return { P, N: normals(P, true), h: a.h }; }), near = (x, z) => { let best = null; for (const w of walls) w.P.forEach(([a, c], i) => { const d = Math.hypot(a - x, c - z); if (!best || d < best.d) best = { d, p: [a, c], n: w.N[i] }; }); const l = Math.hypot(...best.n); return { p: best.p, n: best.n.map((v) => v / l) }; };
+    // Where a bridge leaves the wall, the aircraft's size and colour; n: the way it points, where the wall's own will not do.
+    const ST = [[226, 97, 'w', 0], [198, 48, 'n', 1], [162, 0, 'w', 2], [128, -52, 'n', 1], [80, -172, 'n', 3], [148, -306, 'w', 0], [200, -350, 'n', 1], [246, -385, 'w', 4], [306, -424, 'n', 1], [362, -482, 'n', 3, [0.8, -0.6]], [318, -492, 'w', 0, [0.12, -1]], [262, -492, 'n', 1, [-0.05, -1]], [235, -452, 'w', 2, [-1, -0.12]], [92, -307, 'n', 1, [-0.35, -0.94]], [-226, 97, 'n', 1], [-198, 48, 'w', 0], [-162, 0, 'n', 3], [-128, -52, 'w', 4], [-80, -172, 'n', 1], [-150, -305, 'w', 0], [-197, -369, 'n', 1, [-0.72, -0.7]], [-128, -334, 'w', 2, [0.35, -0.94]]];
+    const LIV = [['#b8322a', '#b8322a'], ['#23306b', '#23306b'], ['#c9812b', '#dfe1e2'], ['#d2622a', '#4b3a78'], ['#1f7a6d', '#dfe1e2']], sets = new Map(), w = new Modern(), ln = new Modern('#d3a52a'), geos = new Map();
+    for (const [x, z, size, liv, dir] of ST) { const id = `${size}${liv}`; if (!geos.has(id)) geos.set(id, airlinerGeometry({ size: size === 'w' ? 'wide' : 'narrow', tail: LIV[liv][0], engine: LIV[liv][1], low })); const { L, R, hy, door } = geos.get(id), a = near(x, z), l = dir ? Math.hypot(...dir) : 1, n = dir ? dir.map((v) => v / l) : a.n, t = [n[1], -n[0]]; // t: to the aircraft's port side
+      const nose = 34, P = (d, s) => [a.p[0] + n[0] * d + t[0] * s, a.p[1] + n[1] * d + t[1] * s], c = P(nose + L / 2, -13), ry = Math.atan2(n[1], -n[0]); if (!sets.has(id)) sets.set(id, []); sets.get(id).push([c[0], 0.05, c[1], 1, ry]);
+      const box = (A, B, y, wd, h, col, ya = y) => { const len = Math.hypot(B[0] - A[0], B[1] - A[1]), yr = Math.atan2(-(B[1] - A[1]), B[0] - A[0]); void ya; w.c(col).at((A[0] + B[0]) / 2, y, (A[1] + B[1]) / 2, yr).block(len, h, wd); w.under(len, wd, 0, 0, 0); if (col === '#dddcd6') { w.c('#2c3a3e'); for (const s of [0, PI]) { w.at((A[0] + B[0]) / 2, y, (A[1] + B[1]) / 2, yr + s); for (let u = -len / 2 + 0.6; u < len / 2 - 1.2; u += 2.4) w.rect(u, u + 2.05, 0.95, 2.35, wd / 2 + 0.02); } } };
+      const fy = 4.9, root = P(-1.5, 0), knee = P(24, 0), dy = hy - R * 0.35, D = P(nose + (L / 2 - door), -13 + R + 0.1), D1 = [D[0] + t[0] * 2.6, D[1] + t[1] * 2.6]; box(root, knee, fy, 3.4, 3.1, '#dddcd6'); for (const d of [6, 18]) { const p = P(d, 0); w.c('#8f959a').at(p[0], 0, p[1]).block(0.7, fy, 0.7); } w.c('#c9ccca').at(knee[0], 0, knee[1]).lathe([[0.7, 0], [0.7, fy - 0.4], [2.6, fy - 0.3], [2.6, fy + 3.3], [0, fy + 3.5]], { seg: 14 }); box(knee, D1, Math.min(fy, dy), 2.9, 2.8, '#c4c9ca'); box(D1, D, Math.min(fy, dy), 3.6, 2.9, '#55606a'); const k = [knee[0] * 0.3 + D1[0] * 0.7, knee[1] * 0.3 + D1[1] * 0.7]; w.c('#6d7479').at(k[0], 0, k[1]).block(2.8, 0.9, 1.1).block(0.5, dy, 0.5);
+      const e0 = P(nose - 8, -13), e1 = P(nose + L + 26, -13), u = [t[0] * 0.13, t[1] * 0.13]; ln.sheet([[e0[0] - u[0], e0[1] - u[1]], [e1[0] - u[0], e1[1] - u[1]], [e1[0] + u[0], e1[1] + u[1]], [e0[0] + u[0], e0[1] + u[1]]], 0.1); }
+    w.at(); part(w.mesh(M.panel), 'bridges'); const pm = cm.clone(); pm.onBeforeCompile = M.panel.onBeforeCompile; pm.customProgramCacheKey = M.panel.customProgramCacheKey; pm.userData = { surface: 'real' }; pm.roughness = 0.3; for (const [id, l] of sets) g.add(many(geos.get(id).geo, pm, l));
+
+    /* ---------- the airfield ---------- */
+    const A = new Modern('#a39f95'), S = new Modern('#4b4b4c'), W = new Modern('#e6e3da'); A.sheet([[-330, 128], [-228, 128], [-228, -20], [-60, -120], [60, -120], [228, -20], [228, 128], [330, 128], [470, -120], [560, -420], [560, -640], [-420, -640], [-420, -120]].map((p) => p), 0.06); A.sheet([[-1500, -700], [-1500, -664], [1500, -664], [1500, -700]], 0.06); for (const x of [-360, -60, 260, 520]) A.sheet([[x - 13, -840], [x - 13, -630], [x + 13, -630], [x + 13, -840]], 0.055); S.sheet([[-1700, -865], [-1700, -805], [1700, -805], [1700, -865]], 0.08);
+    for (let x = -1500; x < 1500; x += 60) W.sheet([[x, -835.5], [x, -834.5], [x + 30, -834.5], [x + 30, -835.5]], 0.1); for (const z of [-864, -806.6]) W.sheet([[-1700, z], [-1700, z + 0.9], [1700, z + 0.9], [1700, z]], 0.1); ln.sheet([[-1500, -682.2], [-1500, -681.8], [1500, -681.8], [1500, -682.2]], 0.1); const taxi = smooth([[-400, -640], [-330, -440], [-250, -300], [-300, -60], [-318, 110]], 10), tx2 = smooth([[540, -600], [470, -420], [380, -250], [300, -40], [312, 110]], 10); for (const Q of [taxi, tx2]) { const N = normals(Q); for (let i = 0; i + 1 < Q.length; i++) ln.sheet([0, 1].flatMap((o) => (o ? [[Q[i + 1][0] + N[i + 1][0] * 0.2, Q[i + 1][1] + N[i + 1][1] * 0.2], [Q[i + 1][0] - N[i + 1][0] * 0.2, Q[i + 1][1] - N[i + 1][1] * 0.2]] : [[Q[i][0] - N[i][0] * 0.2, Q[i][1] - N[i][1] * 0.2], [Q[i][0] + N[i][0] * 0.2, Q[i][1] + N[i][1] * 0.2]])), 0.1); }
+    S.sheet([[-620, 252], [-620, 272], [620, 272], [620, 252]], 0.07); for (const s of [-1, 1]) S.sheet([[s * 217.5 - 9, 455], [s * 217.5 - 9, 700], [s * 217.5 + 9, 700], [s * 217.5 + 9, 455]], 0.07); for (let x = -600; x < 600; x += 9) W.sheet([[x, 261.9], [x, 262.1], [x + 3, 262.1], [x + 3, 261.9]], 0.1); for (const [m, mt] of [[A, M.apron], [S, M.asphalt], [W, M.paint], [ln, M.paint]]) { const o = quiet(m.mesh(mt)); o.userData.dressing = true; g.add(o); }
+    // Floodlight masts along the stands.
+    const ms = new Modern('#9aa0a3'); ms.lathe([[0.35, 0], [0.2, 26]], { seg: 8 }).c('#d9d9d2').block(4.2, 1.1, 0.5, 0, 25.6, 0); g.add(many(ms.geometry(), M.panel, [[262, 74], [226, 22], [182, -34], [-262, 74], [-226, 22], [-182, -34], [172, -285], [232, -336], [286, -376], [340, -512], [288, -512], [-176, -285], [-30, -330], [150, -400]].map(([x, z]) => [x, 0, z, 1, 0.6]))); }
+
+  /* ---------- the land and the town ---------- */
+  const C0 = [0, 20], half = 640, plan = (x) => { const r = (c, a, b, w, d) => { x.fillStyle = c; x.fillRect(a - C0[0], b - C0[1], w, d); }; r('#ff0000', -640, 286, 1280, 400); r('#ff0000', -640, 126, 240, 240); r('#ff0000', 400, 126, 240, 240); r('#0000ff', -206, 222, 412, 14); r('#ff0000', -240, 40, 480, 90); r('#00ff00', -640, -640, 1280, 520); r('#ff0000', -640, 470, 1280, 200); };
+  const gr = await siteGround({ half, centre: C0, plan, res: low ? 1024 : 2048, lush: 0.55, stone: '#ccd0cf', soilTint: '#cdbfa6' }); g.add(gr.mesh);
+  const free = (x, z) => (z > (Math.abs(x) < 380 ? 480 : 300) || (Math.abs(x) > 430 && z > 20) || (x < -470 && z > -560) || (x > 620 && z > -560) || z < -1010) && Math.abs(Math.abs(x) - 217.5) > 15; await town(g, { low, free, near: 0, far: low ? 700 : 1150, storeys: [2, 7], seed: 23, block: [54, 40], street: 9 });
+  // Beyond, the city: low roofs without end, and towers of flats among them.
+  { const R = rng(31), tones = ['#9b9080', '#8c8576', '#a79a86', '#857d74', '#7f8a8c'], L = tones.map(() => []), H = [[], []], far = low ? 1700 : 3000; for (let i = 0; i < (low ? 2600 : 13000); i++) { const a = R() * 2 * PI, d = 560 + (far - 560) * Math.sqrt(R()), x = Math.sin(a) * d, z = 20 + Math.cos(a) * d; if (Math.abs(z + 750) < 230 || !free(x, z) || Math.hypot(x, z - 20) < (low ? 700 : 1130)) continue; const w = 9 + R() * 16, h = 5 + R() * 13; L[i % 5].push([x, 0, z, [w, h, 8 + R() * 13], Math.floor(R() * 4) * 0.4]); }
+    for (let i = 0; i < (low ? 60 : 230); i++) { const a = R() * 2 * PI, d = 640 + (far - 700) * Math.sqrt(R()), x = Math.sin(a) * d, z = 20 + Math.cos(a) * d; if (z < -300 && z > -1500 || !free(x, z) || Math.abs(x) < 330 && z < 640) continue; H[i % 2].push([x, 0, z, [17 + R() * 10, 32 + R() * 48, 15 + R() * 6], R() * 0.6]); }
+    const unit = (c) => { const b = new Modern(c); b.block(1, 1, 1); return b; }; L.forEach((l, i) => { if (!l.length) return; const o = many(unit(tones[i]).geometry(), M.concrete, l); o.castShadow = false; o.userData.dressing = true; g.add(o); });
+    H.forEach((l, i) => { if (!l.length) return; const b = unit(['#b3aa9a', '#a0a5a4'][i]); b.c('#4b4f50'); for (let k = 0; k < 4; k++) { b.at(0, 0, 0, k * PI / 2); for (let f = 0; f < 14; f++) for (const u of [-0.3, 0, 0.3]) b.rect(u - 0.09, u + 0.09, (f + 0.35) / 14.4, (f + 0.8) / 14.4, 0.502); } const o = many(b.geometry(), M.concrete, l); o.userData.dressing = true; g.add(o); }); }
+  g.userData.late = (renderer) => { const F = [...flat], R = rng(8); for (let i = 0; i < (low ? 900 : 5200); i++) { const a = R() * 6.28, d = 300 + (low ? 1500 : 2700) * Math.pow(R(), 0.8), x = Math.sin(a) * d, z = 20 + Math.cos(a) * d; if (!(z > 288 || (Math.abs(x) > 440 && z > 0) || x < -480 && z > -560 || x > 640 && z > -560 || z < -960) || Math.abs(Math.abs(x) - 217.5) < 14) continue; F.push([x, z, 7 + R() * 8, R() < 0.2 ? 'palm' : R() < 0.5 ? 'neem' : 'cashew']); } g.add(farWoods(renderer, kit, F)); };
   }
-  const lattice = inst(unitBox(), ribs, RIB);
-  lattice.castShadow = false;
-  f.add(lattice);
-  // Eyes in the ceiling round each column head, and skylights on the roof over them.
-  const eyes = [], lights = [];
-  for (const cx of COLS_X) for (const cz of COLS_Z) {
-    for (const [r, n] of detail.low ? [[19.5, 18]] : [[18.6, 22], [22, 26]]) for (let k = 0; k < n; k++) {
-      const a = ((k + (r > 20 ? 0.5 : 0)) / n) * Math.PI * 2, x = cx + r * Math.cos(a), z = cz + r * Math.sin(a);
-      if (under(x, z, 11)) eyes.push([x, ROOF_Y - 0.3, z, 1.5, 0.28, 1.5]);
-    }
-    for (const [r, n] of detail.low ? [[6, 8], [12, 14]] : [[4, 8], [7.5, 14], [11, 20], [14.5, 26]]) for (let k = 0; k < n; k++) {
-      const a = ((k + r) / n) * Math.PI * 2;
-      lights.push([cx + r * Math.cos(a), ROOF_Y + 3.46, cz + r * Math.sin(a), 1.5, 0.3, 1.5]);
-    }
-  }
-  const e = inst(unitCyl(8), eyes, EYE), l = inst(unitCyl(8), lights, SKY);
-  e.castShadow = l.castShadow = false;
-  f.add(e, l);
-}
-
-function hall(f) {
-  // The cable net on the four glass fronts of the hall (400 m by 160 m, centred on z = -16).
-  const net = [], H = ROOF_Y - DECK_Y - 0.4, sx = 8, sy = 6.2;
-  for (const s of [-1, 1]) {
-    for (let x = -200; x <= 200.01; x += sx) net.push([x, DECK_Y, -16 + s * 80.08, 0.4, H, 0.3]);
-    for (let z = -96; z <= 64.01; z += sx) net.push([s * 200.08, DECK_Y, z, 0.3, H, 0.4]);
-    for (let y = DECK_Y + sy; y < ROOF_Y - 1; y += sy) net.push([0, y, -16 + s * 80.08, 400, 0.3, 0.2], [s * 200.08, y, -16, 0.2, 0.3, 160]);
-  }
-  const n = inst(unitBox(), net, NET);
-  n.castShadow = false;
-  f.add(n);
-  // The doors off the kerb: glazed vestibules in white frames, one between each pair of columns.
-  const d = new THREE.Group();
-  for (let x = -128; x <= 128; x += 64) d.add(box(18, 5.2, 4, WHITE, x, DECK_Y, 66), box(16.8, 4.2, 4.1, GLASS_DARK, x, DECK_Y, 66.02));
-  // A roof-top plant deck, set well back.
-  d.add(box(240, 2.2, 60, RIB, 0, ROOF_Y + 3.4, -40));
-  f.add(mergeByMaterial(d));
-}
-
-// The departures road: a deck 36 m wide along the front, its ramps curling down to the ground at
-// either end, on flared columns; the arrivals road and its kerb underneath.
-function roads(f, g) {
-  const d = new THREE.Group(), z0 = 64, z1 = 101, zc = (z0 + z1) / 2, W = z1 - z0, X = 262;
-  d.add(box(2 * X, 1.3, W, CONCRETE, 0, DECK_Y - 1.3, zc), box(2 * X, 0.05, 25, M.asphalt, 0, DECK_Y, zc + 4.5), box(2 * X, 1.0, 0.4, WHITE, 0, DECK_Y, z1 - 0.2));
-  // Each ramp: a quarter turn of 150 m radius towards the front, falling all the way.
-  const posts = [];
-  for (const s of [-1, 1]) {
-    const pts = [], n = 10, R = 150;
-    for (let k = 0; k <= n; k++) { const a = (k / n) * Math.PI / 2; pts.push(new THREE.Vector3(s * (X + R * Math.sin(a)), DECK_Y - 0.65 - (DECK_Y - 0.4) * (k / n) ** 1.2, zc + R * (1 - Math.cos(a)))); }
-    for (let k = 0; k < n; k++) {
-      const a = pts[k], b = pts[k + 1], seg = mesh(new THREE.BoxGeometry(22, 1.3, a.distanceTo(b) + 1.2), CONCRETE);
-      seg.position.copy(a).add(b).multiplyScalar(0.5);
-      seg.lookAt(b);
-      const top = mesh(new THREE.BoxGeometry(18, 0.06, a.distanceTo(b) + 1.2), M.asphalt);
-      top.position.copy(seg.position).setY(seg.position.y + 0.68);
-      top.lookAt(b.clone().setY(b.y + 0.68));
-      d.add(seg, top);
-      if (a.y > 2.5) posts.push([a.x, 0, a.z, 2.2, a.y - 0.6, 2.2]);
-    }
-  }
-  f.add(mergeByMaterial(d));
-  f.add(inst(unitCyl(12), posts, CONCRETE));
-  // Under the deck: a pier under each of the great columns, and between them rows of smaller
-  // columns that flare into the deck as the great ones do into the roof.
-  const big = COLS_X.map((x) => [x, 0, 84, 4.4, DECK_Y - 1.3, 4.4]);
-  f.add(inst(unitCyl(16), big, CONCRETE));
-  const prof = [[0.75, 0], [0.7, 5.2], [1.0, 7], [1.9, 8.5], [3.6, DECK_Y - 1.3]].map(([r, y]) => new THREE.Vector2(r, y));
-  const small = [];
-  for (let x = -256; x <= 256; x += 16) for (const z of [68, 97]) small.push([x, 0, z, 1, 1, 1]);
-  f.add(inst(new THREE.LatheGeometry(new THREE.SplineCurve(prof).getPoints(10), detail.low ? 10 : 16), small, WHITE));
-  // Lane lines on the deck, and the arrivals road below with its kerb.
-  const lines = [];
-  for (const z of [zc - 4, zc + 0.5, zc + 5, zc + 9.5, zc + 14]) for (let x = -X + 4; x < X; x += detail.low ? 24 : 12) lines.push([x, DECK_Y + 0.05, z, 4.5, 0.06, 0.2]);
-  const lm = inst(unitBox(), lines, PAINT);
-  lm.castShadow = false;
-  f.add(lm);
-  g.add(box(700, 0.06, 26, M.asphalt, 0, 0.3, 84), box(560, 0.25, 4, CONCRETE, 0, 0.3, 68));
-}
-
-// The liveries on the apron: Air India (red tail and engines), IndiGo (navy tail, belly and
-// engines), Akasa Air (orange tail, purple engines) and Air India Express (orange tail, teal engines).
-const LIVERY = {
-  ai: { tail: '#c8102e', body: '#f4f1ea', engine: '#c8102e' },
-  indigo: { tail: '#101f6e', belly: '#101f6e', engine: '#101f6e' },
-  akasa: { tail: '#ff6a13', engine: '#4b2c83' },
-  aix: { tail: '#f0611a', engine: '#17a39b' },
-};
-// Stands along each pier: [pier, side (+1 is the wedge between a long pier and a short one), distance
-// out along the pier, size, livery].
-const STANDS = [
-  ...[0, 1].flatMap((p) => [[p, 1, 178, 'narrow', 'indigo'], [p, 1, 232, 'narrow', p ? 'akasa' : 'aix'], [p, 1, 298, 'wide', 'ai'],
-    [p, -1, 52, 'narrow', p ? 'indigo' : 'akasa'], [p, -1, 104, 'narrow', 'ai'], [p, -1, 168, 'wide', 'ai'], [p, -1, 240, 'wide', p ? 'ai' : 'indigo'], [p, -1, 304, 'narrow', 'indigo']]),
-  ...[2, 3].flatMap((p) => [[p, 1, 112, 'narrow', p === 2 ? 'aix' : 'indigo'], [p, 1, 166, 'narrow', p === 2 ? 'indigo' : 'akasa']]),
-];
-
-function apron(f, g) {
-  const lines = new THREE.Group(), masts = [], heads = [];
-  for (const [x, z, a, len, wedge] of PIERS) {
-    const s = new THREE.Group();
-    s.position.set(x, 0, z);
-    s.rotation.y = a;
-    for (const [, sd, u, size, key] of STANDS.filter((st) => PIERS[st[0]][0] === x && PIERS[st[0]][1] === z)) {
-      // `wedge` says which side of this pier (local +z or -z) the wedge is on.
-      const side = sd * wedge, wide = size === 'wide', L = wide ? 57 : 37.6, R = wide ? 2.9 : 1.98, nose = 17 + 12;
-      const lv = LIVERY[key], plane = airliner({ size: wide && key === 'indigo' ? 'narrow' : size, ...lv });
-      plane.position.set(u, 0.3, side * (nose + L / 2));
-      plane.rotation.y = side * Math.PI / 2;
-      // The bridge: from its rotunda at the pier's wall to the port door behind the flight deck.
-      const door = [u - side * (R + 1.6), side * (nose + (wide ? 9 : 6))], root = [u - side * 15, side * 19.4];
-      const dx = door[0] - root[0], dz = door[1] - root[1], br = jetBridge(Math.hypot(dx, dz) - 2.6, { h: wide ? 4.9 : 3.6 });
-      br.position.set(root[0], 0.3, root[1]);
-      br.rotation.y = Math.atan2(-dz, dx);
-      s.add(plane, br, box(2.6, 4, 3, WHITE, root[0], wide ? 5 : 3.8, side * 17.6));
-      const lead = box(0.3, 0.02, L + 34, YELLOW, u, 0.31, side * (nose + (L + 34) / 2 - 4));
-      lines.add(lead);
-      lead.castShadow = false;
-      s.add(lead);
-    }
-    f.add(s);
-    // Floodlight masts along both sides of the pier, clear of the stands.
-    s.updateMatrixWorld(true);
-    for (let u = 30; u < len; u += 110) for (const sd of [-1, 1]) {
-      const p = new THREE.Vector3(u + 27, 0, sd * 23).applyMatrix4(s.matrixWorld);
-      masts.push([p.x, 0.3, p.z, 0.5, 30, 0.5]);
-      heads.push([p.x, 30.3, p.z, 3.4, 1.2, 0.5, a]);
-    }
-  }
-  g.add(inst(unitCyl(8), masts, MAST), inst(unitBox(), heads, MAST));
-  // The paved field: apron and taxiways as one slab, the runway behind with its markings.
-  g.add(box(2600, 0.3, 1500, APRON, 0, 0, -500));
-  g.add(box(2500, 0.05, 60, M.asphalt, 0, 0.3, -900), box(2400, 0.02, 0.9, PAINT, 0, 0.36, -900));
-  const marks = [];
-  for (const e of [-1, 1]) for (let k = -4; k <= 4; k++) marks.push([e * 1170, 0.36, -900 + k * 5.6, 45, 0.02, 2]);
-  for (let x = -1050; x <= 1050; x += 75) marks.push([x, 0.36, -900, 30, 0.02, 0.9]);
-  const taxi = [[0, 0.31, -760, 2400, 0.02, 0.35], [0, 0.31, -640, 2400, 0.02, 0.35]];
-  const mk = inst(unitBox(), marks, PAINT), tx = inst(unitBox(), taxi, YELLOW);
-  mk.castShadow = tx.castShadow = false;
-  g.add(mk, tx);
-}
-
-export function addDetails(f, g) {
-  const R = rng(44);
-  ceiling(f);
-  hall(f);
-  roads(f, g);
-  apron(f, g);
-  // The forecourt: lawns either side of the approach road, royal palms along it and round the
-  // lawns, and flowering shrubs at the kerb.
-  for (const s of [-1, 1]) g.add(mown(box(150, 0.25, 250, M.grass, s * 105, 0.3, 245)));
-  g.add(box(44, 0.06, 420, M.asphalt, 0, 0.3, 310), box(640, 0.06, 20, M.asphalt, 0, 0.3, 386));
-  const palms = [...along(12, [-26, 130], [-26, 360]), ...along(12, [26, 130], [26, 360]), ...along(9, [-176, 126], [-36, 126]), ...along(9, [36, 126], [176, 126])];
-  g.add(trees(palms.map(([x, z]) => [x, z, 12 + R() * 3, 0.5]), { kind: 'palm', seed: 4 }));
-  g.add(trees(scatter(detail.low ? 14 : 30, [-175, 175, 150, 365], { seed: 7, gap: 22, avoid: [[-34, 34, 100, 400]] }).map(([x, z]) => [x, z, 9 + R() * 4, 0.5]), { kind: 'neem', seed: 7 }));
-  g.add(shrubs([...along(20, [-170, 136], [-40, 136]), ...along(20, [40, 136], [170, 136])].map(([x, z]) => [x, z, 1.3, 0.5]), { flowers: '#d0306f', seed: 3 }));
-  // Sahar beyond the airport road: streets of houses, and the hotel towers that face the terminal.
-  const Rh = rng(12), spots = [];
-  for (const z of detail.low ? [430, 452] : [430, 452, 486, 508]) spots.push(...houseRow(Rh, 'x', z, detail.low ? -260 : -520, detail.low ? 260 : 520, z % 56 < 30 ? Math.PI : 0, { n: [2, 5] }).map((sp) => [...sp, 0.3]));
-  g.add(townHouses(spots, { seed: 12, fine: false }));
-  g.add(box(2600, 0.3, 560, mat('#a9a58f', 0.95), 0, 0, 530), box(1500, 0.06, 16, M.asphalt, 0, 0.3, 410));
-  g.add(trees(scatter(detail.low ? 30 : 70, [-900, 900, 262, 398], { seed: 23, gap: 16, avoid: [[-190, 190, 240, 400]] }).map(([x, z]) => [x, z, 9 + R() * 5, 0.3]), { kind: 'banyan', seed: 23 }));
-  const towers = [], glassT = [], wall = surface(mat('#cfcac0', 0.9), 'facade'), glassM = surface(mat('#8ea3b4', 0.35, 0.3), 'facade');
-  for (let i = 0; i < 14; i++) { const t = [-600 + i * 92 + Rh() * 30, 0.3, 560 + Rh() * 120, 26 + Rh() * 18, 34 + Rh() * 50, 22 + Rh() * 10]; (Rh() < 0.6 ? towers : glassT).push(t); }
-  g.add(inst(unitBox(), towers, wall), inst(unitBox(), glassT, glassM));
-}

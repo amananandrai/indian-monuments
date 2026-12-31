@@ -38,8 +38,7 @@ Every push to `main` deploys to Vercel.
 Chosen from the 250 of [Monuments of India](https://github.com/amananandrai/monuments-of-india), whose
 [guides](https://github.com/amananandrai/monuments-of-india/tree/main/docs) explain how the models are drawn.
 Textures: [Poly Haven](https://polyhaven.com) and [ambientCG](https://ambientcg.com) (CC0). Trees:
-[EZ-Tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck (MIT). Map: [Natural Earth](https://www.naturalearthdata.com)
-(public domain). Fonts: Anek by Ek Type (SIL OFL), and Amiri for the Taj Mahal's inscription, which is set in modern type, not copied from
+[EZ-Tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck (MIT). Fonts: Anek by Ek Type (SIL OFL), and Amiri for the Taj Mahal's inscription, which is set in modern type, not copied from
 Amanat Khan's hand.
 
-Code: [MIT](LICENSE). Textures, map and fonts keep their own licences.
+Code: [MIT](LICENSE). Textures and fonts keep their own licences.

@@ -53,8 +53,8 @@ bastion counts as a piece). Links open the model on the live site.
 ## The lifelike redesign
 
 Konark, the Taj Mahal, the Red Fort, the Meenakshi Temple, the Victoria Memorial, the Vittala and
-Virupaksha temples at Hampi, Lepakshi, Pattadakal, the Lingaraja and Trimbakeshwar are rebuilt in the new
-manner; the other nine have the new light and sky and still their plainer models.
+Virupaksha temples at Hampi, Lepakshi, Pattadakal, the Lingaraja, Trimbakeshwar, Kashi Vishwanath
+and Dwarkadhish are rebuilt in the new manner; the other seven have the new light and sky and still their plainer models.
 
 - **Carving:** friezes, wheels, animals and dancers are sculpted as fields and baked to maps and
   compact meshes (`tools/bake`), then laid on masonry that weathers by position: crust, lichen, damp.

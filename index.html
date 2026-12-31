@@ -29,6 +29,7 @@
       </div>
       <ul id="list"></ul>
       <p class="q-empty" id="q-empty" hidden>No monument matches that search.</p>
+      <p class="star">Enjoying the walk? <a href="https://github.com/amananandrai/indian-monuments" target="_blank" rel="noopener"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m10 2.2 2.4 4.9 5.4 .8-3.9 3.8 .9 5.4-4.8-2.5-4.8 2.5 .9-5.4L2.2 7.9l5.4-.8z"/></svg>Give it a star on GitHub</a></p>
     </nav>
     <p class="hero-note" id="hero-note" aria-hidden="true"><span class="hn-local" id="hn-local"></span><span id="hn-place"></span></p>
   </div>
@@ -36,8 +37,9 @@
   <!-- A monument. -->
   <div class="chrome" id="chrome">
     <div class="bar">
-      <button class="tool" id="to-home" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h9"/></svg><span>All monuments</span></button>
+      <button class="tool" id="to-home" type="button" aria-label="All monuments"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h9"/></svg><span>All monuments</span></button>
       <div class="bar-right">
+        <a class="tool" href="https://github.com/amananandrai/indian-monuments" target="_blank" rel="noopener" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="6" cy="4.2" r="2"/><circle cx="6" cy="15.8" r="2"/><circle cx="14" cy="6.5" r="2"/><path d="M6 6.2v7.6M14 8.5c0 3.2-8 1.8-8 5.3"/></svg><span>GitHub</span></a>
         <button class="tool" id="about-toggle" type="button" aria-expanded="false" aria-controls="about"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.3"/><path d="M10 9v5M10 6.2v.3"/></svg><span>About</span></button>
         <button class="tool" id="anatomy-toggle" type="button" aria-pressed="false" aria-controls="anatomy" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 17V9.5a6 6 0 0 1 12 0V17M2 17h16M10 3.5V1.5"/><circle cx="10" cy="10" r="1.6"/></svg><span>Its parts</span></button>
         <button class="tool" id="rotate" type="button" aria-pressed="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.8 10a6.8 6.8 0 1 1-2.2-5"/><path d="M15 1.8v3.5h-3.5"/></svg><span>Turn</span></button>

@@ -5,7 +5,8 @@ import { detail } from '../detail.js';
 import { loadBin } from '../real/load.js';
 import { stoneMaterials } from '../real/stone.js';
 import { rathaPlan } from '../real/masonry.js';
-import { Mughal, cusped } from '../real/mughal.js';
+import { cusped } from '../real/mughal.js';
+import { House } from '../real/house.js';
 import { paintedMaterials } from '../real/stucco.js';
 import { statuePaint } from '../real/statue.js';
 import { addDetails, SITE } from '../details/nageshwar-temple.js';
@@ -21,17 +22,6 @@ const Y = 0.9, CAP = 4.7, WALL = 6.9, SHAFT = CAP - Y; // the floor, the pillars
 // The plan: the hall, a porch across the front and one at each side of the sanctum.
 const PLAN = [[-6.3, 18], [6.3, 18], [6.3, 11], [8.8, 11], [8.8, -2.6], [13.8, -2.6], [13.8, -9.4], [8.8, -9.4], [8.8, -13.6], [-8.8, -13.6], [-8.8, -9.4], [-13.8, -9.4], [-13.8, -2.6], [-8.8, -2.6], [-8.8, 11], [-6.3, 11]];
 
-// Mughal's arches and panels, painted as they are laid.
-class House extends Mughal {
-  constructor() { super(); this.t = []; this.ink = new THREE.Color(RED); }
-  c(v) { this.ink = new THREE.Color(v); return this; }
-  vert(...a) { this.t.push(this.ink.r, this.ink.g, this.ink.b); return super.vert(...a); }
-  geometry() { const g = super.geometry(); g.setAttribute('tint', new THREE.Float32BufferAttribute(this.t, 3)); return g; }
-  // A flat ribbon along points [x, y], w wide, d proud.
-  stroke(pts, w, z) { for (let i = 0; i + 1 < pts.length; i++) { const [a, b] = [pts[i], pts[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = -(b[1] - a[1]) / l * w / 2, v = (b[0] - a[0]) / l * w / 2, e = (b[0] - a[0]) / l * w * 0.2, f = (b[1] - a[1]) / l * w * 0.2; this.quad(V(a[0] - u - e, a[1] - v - f, z), V(b[0] - u + e, b[1] - v + f, z), V(b[0] + u + e, b[1] + v + f, z), V(a[0] + u - e, a[1] + v - f, z), null, 0, 1); } return this; }
-  // The sign Om, h high, standing on (x, y).
-  om(x, y, h, z) { const arc = (cx, cy, r, a, b, n = 9, k = 1) => Array.from({ length: n + 1 }, (_, i) => { const t = a + (b - a) * i / n; return [x + (cx + Math.cos(t) * r) * h, y + (cy + Math.sin(t) * r * k) * h]; }), w = h * 0.09; this.c(DEEP).stroke(arc(-0.18, 0.62, 0.15, 2.6, -1.4), w, z).stroke(arc(-0.16, 0.25, 0.22, 1.5, -2.7, 11), w, z).stroke([...arc(0.12, 0.44, 0.12, 3.6, 5.2, 5), ...arc(0.32, 0.4, 0.15, 2.4, -2.3, 9, 1.1)], w, z).stroke(arc(0.2, 0.86, 0.17, 3.4, 6.0, 7), w * 0.8, z).stroke([[x + 0.17 * h, y + 0.9 * h], [x + 0.24 * h, y + 0.9 * h]], w, z); return this; }
-}
 // A cream pillar 1 high over a unit of `k` metres: moulded foot, fluted shaft, leafy head; r its radius.
 function pillar(r, H, low) {
   const b = new House().c(CREAM), seg = low ? 20 : 80, n = 20; b.block(r * 2.9, 0.16, r * 2.9);

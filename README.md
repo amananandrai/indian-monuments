@@ -1,8 +1,8 @@
-# Monuments of India: a selection of twenty
+# Monuments of India: a selection of twenty-five
 
 **Live site: https://indian-monuments-delta.vercel.app**
 
-Twenty landmarks from [Monuments of India](https://github.com/amananandrai/monuments-of-india), a set of 250 Indian monuments built in interactive
+Twenty-five landmarks from [Monuments of India](https://github.com/amananandrai/monuments-of-india), a set of 250 Indian monuments built in interactive
 3D with [three.js](https://threejs.org/): the ten most finely modelled, and the ten with the most
 labelled parts among the rest. Every model is made in code: there are no model files or scans to
 download.
@@ -54,7 +54,8 @@ bastion counts as a piece). Links open the model on the live site.
 
 Konark, the Taj Mahal, the Red Fort, the Meenakshi Temple, the Victoria Memorial, the Vittala and
 Virupaksha temples at Hampi, Lepakshi, Pattadakal, the Lingaraja, Trimbakeshwar, Kashi Vishwanath,
-Dwarkadhish, Bhimashankar and Nageshwar are rebuilt in the new manner; the other five have the new light and sky and still their plainer models.
+Dwarkadhish, Bhimashankar and Nageshwar are rebuilt in the new manner, and the Gateway of India, India Gate,
+Charminar, the Sanchi Stupa and the Ram Mandir were added in it; the other five have the new light and sky and still their plainer models.
 
 - **Carving:** friezes, wheels, animals and dancers are sculpted as fields and baked to maps and
   compact meshes (`tools/bake`), then laid on masonry that weathers by position: crust, lichen, damp.
@@ -74,6 +75,8 @@ Dwarkadhish, Bhimashankar and Nageshwar are rebuilt in the new manner; the other
   star-shaped Bhumija tower and stepped domes of the Deccan (`js/real/kalinga.js`).
 - **The great Shiva of Nageshwar:** sculpted and painted from photographs of the statue
   (`tools/bake/shiva.js`, `js/real/statue.js`).
+- **Painted walls, lettering and pierced screens** (`js/real/house.js`), used for Charminar, India Gate and the Gateway.
+- **Towns:** monuments that stand in a town have plain houses round them, not trees (`js/real/city.js`).
 - **Light:** the sun stands where it does at the monument's latitude at the hour chosen on the arc, and
   the sky, its clouds, the haze and the exposure follow from it.
 - **Setting:** trees with photographed leaves, coconut palms built leaflet by leaflet, turf in blades.
@@ -94,7 +97,7 @@ npx serve .
 ```text
 index.html, css/style.css   the page and its styling
 js/main.js                  the app: scene, loading, camera, list, plaque
-js/data.js                  the twenty monuments: facts, and how to load each
+js/data.js                  the twenty-five monuments: facts, and how to load each
 js/real/                    the lifelike kit: weathered carved stone, sky and sun, trees, turf
 js/monuments/<id>.js        one file per monument: the masses
 js/details/<id>.js          one file per monument: finer architecture and the setting
@@ -102,7 +105,7 @@ js/helpers.js, js/parts/    the shared kit the monuments are built from
 assets/                     views, thumbnails and photo textures
 assets/real/                carvings, sculptures and trees baked by tools/bake
 assets/hero/                the home page's pictures (tools/shoot-hero.mjs)
-monuments.md                the twenty by state (generated)
+monuments.md                the twenty-five by state (generated)
 tools/                      headless checks and picture tools
 ```
 

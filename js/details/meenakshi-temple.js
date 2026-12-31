@@ -3,7 +3,7 @@ import { mat, rng, surface } from '../helpers.js';
 import { RELIEF as C } from '../real/stone.js';
 import { Masonry } from '../real/masonry.js';
 import { Painted } from '../real/stucco.js';
-import { plantKit, plant, farWoods } from '../real/plants.js';
+import { town, townFloor } from '../real/city.js';
 import { siteGround } from '../real/ground.js';
 import { TANK } from '../monuments/meenakshi-temple.js';
 
@@ -16,7 +16,7 @@ function plan(x) {
 }
 
 export async function addDetails(g, { S, P, low, add }) {
-  const G = S.granite, Rn = rng(12), [kit, gr] = await Promise.all([plantKit({ low, lift: 1.5 }), siteGround({ half: 260, plan, res: 1024, stone: '#e4dfd6', soilTint: '#f0e2cc' })]);
+  const G = S.granite, Rn = rng(12), gr = await siteGround({ half: 260, plan, res: 1024, stone: '#e4dfd6', soilTint: '#f0e2cc' });
   g.add(gr.mesh);
   // The carved granite pillar of the south, 1 high: square blocks, an eight-sided shaft between them,
   // and brackets that end in hanging lotus buds.
@@ -67,8 +67,6 @@ export async function addDetails(g, { S, P, low, add }) {
   add(st.mesh(G), 'corridor'); g.add(rf.mesh(P.paint));
 
   /* ---------- the setting, kept plain ---------- */
-  const palms = [], neems = []; for (let i = 0; i < (low ? 3 : 11); i++) { const a = Rn() * 6.28, r = 185 + Rn() * 55, x = Math.sin(a) * r, z = Math.cos(a) * r; if (Math.abs(x) > 40 || z < 0) palms.push([x, z, 11 + Rn() * 6]); }
-  for (const [x, z] of [[88, 78], [-92, -84]]) neems.push([x, z, 9 + Rn() * 3]);
-  g.add(plant(kit, 'palm', palms, { seed: 4 }), plant(kit, 'neem', neems, { seed: 5 }));
-  g.userData.late = (renderer) => { const far = []; for (let i = 0; i < (low ? 600 : 1500); i++) { const a = Rn() * 6.28, d = 330 + 1200 * Math.pow(Rn(), 1.4), x = Math.sin(a) * d, z = Math.cos(a) * d; far.push([x, z, 9 + Rn() * 8, Rn() < 0.35 ? 'palm' : 'neem']); } g.add(farWoods(renderer, kit, far)); };
+  // The town, as plain houses close about the four streets.
+  await townFloor(g, -152, 152, -168, 152); await town(g, { low, near: low ? 160 : 175, far: low ? 360 : 560, storeys: [2, 3], seed: 12, block: [50, 34], street: 7, free: (x, z) => (Math.abs(x) > 152 || z < -168 || z > 180) && !(x > -30 && x < 170 && z > 0 && z < 330) });
 }

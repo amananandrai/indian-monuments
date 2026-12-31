@@ -146,6 +146,14 @@ const PALETTES = {
   // White marble, handled and garlanded.
   marble: { cA: '#c4bfb4', cB: '#d3cec4', cC: '#bfb6a5', cPale: '#e0dcd3', cCrust: '#7d756a', age: [0.2, 0.04, 0.12, 0.1] },
   // The laterite of its core and its court.
+  // The yellow Kharodi basalt of the Gateway of India, sooty on its ledges; the buff Bharatpur sandstone of India Gate.
+  kharodi: { cA: '#77634a', cB: '#8a7355', cC: '#806347', cPale: '#9f8967', cCrust: '#3b342c', age: [0.34, 0.03, 0.22, 0.55] },
+  bharatpur: { cA: '#9b6c4b', cB: '#a87753', cC: '#9d6748', cPale: '#b68a68', cCrust: '#55402f', age: [0.2, 0.02, 0.16, 0.5] },
+  // Sanchi's sandstones: pale gold on the gates, brown and rose in the older rail and dome.
+  sanchi: { cA: '#988163', cB: '#aa9373', cC: '#9e7f60', cPale: '#bda786', cCrust: '#55483a', age: [0.3, 0.08, 0.35, 0.5] },
+  sanchidome: { cA: '#7e6752', cB: '#94795f', cC: '#876650', cPale: '#ab9076', cCrust: '#3f352c', age: [0.45, 0.15, 0.5, 1] },
+  // New pink sandstone from Bansi Paharpur.
+  bansi: { cA: '#bf9684', cB: '#cba493', cC: '#bd907e', cPale: '#d8b9a8', cCrust: '#8c7468', age: [0.06, 0.0, 0.1, 0.3] },
   laterite: { cA: '#7a4a35', cB: '#8c5a40', cC: '#6d4433', cPale: '#9a7355', cCrust: '#2c2320', age: [0.75, 0.4, 1.1, 1] },
 };
 let shared = null;

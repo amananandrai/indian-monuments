@@ -14,8 +14,8 @@ export const pabhaga = (y, h = 2.6, o = 0) => { const t = (k) => y + k * h / 2.6
 export const courses = (y0, y1, n, o0 = 0.1, o1 = 0.6, L = [C.scroll, C.petals, C.march]) => { const u = (y1 - y0) / n, R = []; for (let i = 0; i < n; i++) { const o = o0 + (o1 - o0) * i / Math.max(1, n - 1), y = y0 + i * u; R.push({ y: y + 0.01, o, r: { l: L[i % L.length], d: u * 0.1 } }, { y: y + u * 0.68, o: o + 0.03 }, { y: y + u * 0.7, o: o - 0.12 }, { y: y + u * 0.99, o: o - 0.12 }); } return R; };
 
 // A miniature rekha tower, 1 high and 1 wide at its foot, for the faces of the great one.
-export function miniRekha(low) {
-  const b = new Masonry(0), pl = rathaPlan([[0.44, 0.44], [0.33, 0.47], [0.17, 0.5]]), n = low ? 5 : 12, s = (t) => 1 - 0.1 * t - 0.36 * Math.pow(t, 2.8), R = [{ y: 0, o: 0.04 }, { y: 0.035, o: 0.04, r: { l: C.petals, d: 0.008 } }, { y: 0.07, o: 0.02 }, { y: 0.075, o: -0.03, r: { l: C.dancers, d: 0.012 } }, { y: 0.2, o: -0.03 }, { y: 0.205, o: 0.05 }, { y: 0.23, o: 0.03 }];
+export function miniRekha(low, bands = 12) {
+  const b = new Masonry(0), pl = rathaPlan([[0.44, 0.44], [0.33, 0.47], [0.17, 0.5]]), n = low ? Math.round(bands * 0.45) : bands, s = (t) => 1 - 0.1 * t - 0.36 * Math.pow(t, 2.8), R = [{ y: 0, o: 0.04 }, { y: 0.035, o: 0.04, r: { l: C.petals, d: 0.008 } }, { y: 0.07, o: 0.02 }, { y: 0.075, o: -0.03, r: { l: C.dancers, d: 0.012 } }, { y: 0.2, o: -0.03 }, { y: 0.205, o: 0.05 }, { y: 0.23, o: 0.03 }];
   for (let i = 0; i < n; i++) { const a = 0.235 + 0.585 * i / n, u = 0.585 / n; R.push({ y: a, s: s(i / n), r: low || i % 3 !== 1 ? undefined : { l: C.petals, d: 0.005 } }, { y: a + u * 0.72, s: s((i + 0.72) / n) }, { y: a + u * 0.74, s: s((i + 0.72) / n) * 0.93 }, { y: a + u, s: s((i + 1) / n) * 0.93 }); }
   b.loft(pl, R); b.under(0.9, 0.9, 0, 0, 0); b.under(0.4, 1.0, 0, 0.001, 0); b.under(1.0, 0.4, 0, 0.001, 0); b.turned([[0.17, 0.81], [0.17, 0.845], [0.3, 0.855], [0.36, 0.885], [0.3, 0.915], [0.12, 0.925], [0.2, 0.94], [0.1, 0.955], [0.09, 0.965], [0.12, 0.98], [0, 1.0]], { seg: low ? 16 : 48, ribs: low ? 8 : 16, amp: 0.13 }); return b.geometry();
 }
@@ -82,7 +82,7 @@ export class Kalinga {
   door(b, x, y, z, a, w, h, bands = 4, t = 0.24, out = 0) {
     if (out) { x += Math.sin(a) * out; z += Math.cos(a) * out; b.at(x, y, z, a).block(w + 2 * t * bands, h + t * bands + 0.8, out + 0.2, 0, 0, -out / 2 - 0.1); } b.at(x, y, z, a); let W = w, up = 0; const L = [C.scroll, C.petals, C.dancers, C.scroll, C.couples];
     for (let i = 0; i < bands; i++) { const d = 0.22 + i * 0.09; for (const s of [-1, 1]) b.block(t, h + up, d, s * (W / 2 + t / 2), 0, d / 2, { r: { l: L[i % 5], d: 0.03, tile: t * 1.6 } }); b.block(W + 2 * t, t, d, 0, h + up, d / 2, { r: { l: L[i % 5], d: 0.03 } }); W += 2 * t; up += t; }
-    b.block(W + 0.4, 0.14, 0.95, 0, h + up, 0.47).block(W + 0.2, 0.55, 0.8, 0, h + up + 0.14, 0.4, { r: { l: C.shrines, d: 0.08 } }).block(W + 0.5, 0.15, 1.05, 0, h + up + 0.69, 0.52); this.opening(x, y, z, w, h, a); return h + up + 0.84;
+    b.block(W + 0.4, 0.14, 0.95, 0, h + up, 0.47).block(W + 0.2, 0.55, 0.8, 0, h + up + 0.14, 0.4, { r: { l: C.shrines, d: 0.08 } }).block(W + 0.5, 0.15, 1.05, 0, h + up + 0.69, 0.52); b.under(W + 0.5, 1.05, 0, h + up + 0.69, 0.52); b.under(W + 0.4, 0.95, 0, h + up, 0.47); this.opening(x, y, z, w, h, a); return h + up + 0.84;
   }
   steps(b, x, z, a, w, h, { tread = 0.32, cheek = true } = {}) { const n = Math.max(2, Math.round(h / 0.19)); b.at(x, 0, z, a); for (let i = 0; i < n; i++) b.block(w, h * (n - i) / n, tread + 0.02, 0, 0, (i + 0.5) * tread); if (cheek) for (const s of [-1, 1]) b.block(0.5, h * 0.8, n * tread * 0.8, s * (w / 2 + 0.25), 0, n * tread * 0.4, { r: { l: C.scroll, tile: h * 0.8 }, all: true }); return n * tread; }
   // geos: { kind: [geometry, material] }

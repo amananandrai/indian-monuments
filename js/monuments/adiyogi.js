@@ -2,7 +2,10 @@ import * as THREE from 'three';
 import { mat, mesh, at } from '../helpers.js';
 import { ellipsoid as E, cone, chain, blend, carve, mirrorX, flatBase, bounded, sculpt, statueMaterial, onSkin, smin } from '../sdf.js';
 import { detail } from '../detail.js';
-import { addDetails } from '../details/adiyogi.js';
+import { patchPart } from '../surface.js';
+import { GLSL_NOISE } from '../real/load.js';
+import { tag } from '../anatomy.js';
+import { addDetails, SITE } from '../details/adiyogi.js';
 
 // Adiyogi at the Isha Yoga Centre near Coimbatore (2017), from photographs taken from the front,
 // both sides, below and behind (Wikimedia Commons, "Adiyogi Shiva bust" and the Isha Yoga Centre
@@ -18,7 +21,7 @@ import { addDetails } from '../details/adiyogi.js';
 // forward as high as the jaw, and a thin cord hangs in a V on the chest. The bust faces +z; it
 // stands on a terrace BASE high.
 export const STEEL = mat('#1f1f22', 0.36, 0.55), BASE = 1.6, H = 34.24;
-const BRIGHT = mat('#c9ccd0', 0.3, 0.8), COPPER = mat('#b9753a', 0.35, 0.8);
+const BRIGHT = mat('#c9ccd0', 0.3, 0.8), COPPER = mat('#7d5233', 0.42, 0.7);
 // The head's layout, after the face of the seated Shiva (js/parts/figures.js), in units P maps to
 // metres: S metres a unit, the middle of the skull at y = HY.
 const S = 0.62, HY = 24.3, HZ = 1.0;
@@ -121,13 +124,13 @@ function ornaments() {
   // and spreads a broad hood, hollowed in front, with the head at its top looking forward.
   const body = new THREE.CatmullRomCurve3([[-11.2, 9.2, -1.2], [-10.3, 10.2, 1.4], [-9.4, 11.4, 3.0], [-8.8, 13.0, 3.6], [-8.6, 14.4, 3.7]].map(V));
   g.add(mesh(new THREE.TubeGeometry(body, 40, 0.75, 12, false), STEEL));
-  const hood = mesh(new THREE.SphereGeometry(1, 28, 20), STEEL, -8.6, 15.6, 3.8);
-  hood.scale.set(2.5, 3.3, 0.6);
-  hood.rotation.set(-0.12, 0.25, 0);
-  const snout = mesh(new THREE.SphereGeometry(1, 16, 12), STEEL, -8.5, 18.3, 4.6);
-  snout.scale.set(0.95, 0.7, 1.35);
-  snout.rotation.x = 0.35;
-  g.add(hood, snout);
+  // [height, half width, half depth, how far forward]: the neck, the spread hood, and the head bent over at its top.
+  const rings = [[10.6, 0.8, 0.95, 0], [12.2, 1.0, 0.9, 0.05], [13.8, 1.5, 0.52, 0.1], [15.2, 2.2, 0.46, 0], [16.5, 2.65, 0.44, 0], [17.5, 2.6, 0.46, 0.2], [18.2, 2.1, 0.55, 0.6], [18.65, 1.35, 0.6, 1.2], [18.75, 0.95, 0.5, 2.0], [18.45, 0.62, 0.36, 2.7], [18.2, 0.12, 0.1, 2.95]], pos = [], idx = [], K = 28;
+  const line = new THREE.CatmullRomCurve3(rings.map(([y, , , f2]) => new THREE.Vector3(0, y, f2))), n = 44, at4 = (t, i) => { const a = t * (rings.length - 1), q = Math.min(rings.length - 2, Math.floor(a)), s = a - q, e = s * s * (3 - 2 * s); return rings[q][i] + (rings[q + 1][i] - rings[q][i]) * e; };
+  for (let i = 0; i <= n; i++) { const c = line.getPoint(i / n), d = line.getTangent(i / n); for (let j = 0; j < K; j++) { const a = j / K * Math.PI * 2, w = Math.sin(a) * at4(i / n, 1), h = Math.cos(a) * at4(i / n, 2) + 0.16 * w * w / 2.65; pos.push(w, c.y - d.z * h, c.z + d.y * h); } }
+  for (let i = 0; i < n; i++) for (let j = 0; j < K; j++) { const l = (j + 1) % K, a = i * K + j, b = i * K + l; idx.push(a, b, b + K, a, b + K, a + K); }
+  const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); hg.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(pos.length / 3 * 2).fill(0), 2)); hg.setIndex(idx); hg.computeVertexNormals();
+  const hood = mesh(hg, STEEL, -8.9, 0, 3.9); hood.rotation.y = 0.12; g.add(hood);
   // The cord: two thin lines from the sides of the neck, meeting low on the chest.
   for (const sx of [-1, 1]) {
     const pts = [];
@@ -165,19 +168,43 @@ export function adiyogi() {
   return bust;
 }
 
-export function buildAdiyogi() {
-  const g = new THREE.Group(), f = new THREE.Group();
-  g.add(f);
-  f.add(at(adiyogi(), 0, BASE, 0));
-  addDetails(f, g, { BASE });
-  // From the forecourt, a little to his right, looking up at the face.
-  return { views: VIEWS, group: g, focus: f, view: [-0.28, 0.04, 1], zoom: 0.9 };
+// Blackened steel out of doors: plates welded edge to edge, the seams ground flat and barely showing; a dull sheen; dust on the ledges and pale runs where the rain has carried it down.
+function weatherSteel() {
+  const m = new THREE.MeshStandardMaterial({ color: '#242528', roughness: 0.5, metalness: 0.4, vertexColors: true, envMapIntensity: 1.1 }); m.userData.surface = 'real';
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP, vNw;').replace('#include <project_vertex>', '#include <project_vertex>\n vP = (modelMatrix * vec4(transformed, 1.0)).xyz; vNw = normalize(mat3(modelMatrix) * objectNormal);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vP, vNw; float gR;\n${GLSL_NOISE}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  { vec3 p = vP, N = normalize(vNw); float px = length(fwidth(p)), a = atan(p.x, p.z + 1.0) * 9.0, row = floor(p.y / 3.4), al = a / 5.2 + 0.5 * mod(row, 2.0); vec2 f = vec2(0.5 - abs(fract(al) - 0.5), 0.5 - abs(fract(p.y / 3.4) - 0.5)) * vec2(5.2, 3.4); float seam = (1.0 - smoothstep(0.012, 0.03 + px, min(f.x, f.y))) * (1.0 - smoothstep(0.05, 0.35, px)), k = rH(vec3(floor(al), row, 3.0));
+    float big = rF(p * 0.13), med = rF(p * 0.8), up = smoothstep(0.35, 0.95, N.y), run = smoothstep(0.55, 0.85, rN(vec3(p.x * 1.5, p.y * 0.1, p.z * 1.5)) * 0.75 + big * 0.25) * (1.0 - abs(N.y));
+    diffuseColor.rgb *= (0.92 + 0.1 * k * (1.0 - smoothstep(0.1, 0.6, px)) + 0.2 * (med - 0.5)) * (1.0 - 0.13 * seam); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.092, 0.084), up * (0.12 + 0.3 * med) + run * 0.1); gR = 0.42 + 0.18 * med + 0.22 * up + 0.08 * k; }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = gR;');
+    patchPart(s);
+  };
+  m.customProgramCacheKey = () => 'weather-steel'; return m;
 }
-
-// Camera views of this monument's own, beside the standard ones (js/views.js).
+export async function buildAdiyogi() {
+  const g = new THREE.Group(), f = new THREE.Group(), o = at(adiyogi(), 0, BASE, 0), steel = weatherSteel(); g.add(f);
+  // The snake is of the same steel, without the shading baked into the bust.
+  const plain = STEEL.clone(); plain.roughness = 0.55; plain.metalness = 0.35; plain.userData = { surface: 'none' };
+  o.traverse((c) => { if (!c.isMesh) return; if (c.geometry.attributes.color && c.material.vertexColors) c.material = steel; else if (c.material === STEEL) c.material = plain; });
+  f.add(tag(o, 'statue', { keep: true })); await addDetails(f, g, { low: detail.low, BASE });
+  return { lifelike: true, site: SITE, north: [1, 0], hour: 8.4, views: VIEWS, parts: NAMES, group: g, focus: f, front: 0, frame: [-24, 0, -16, 24, 38, 13], view: [-0.42, -0.07, 1], zoom: 0.9, target: [0, 14.5, 4], fog: 17, minElevation: -0.07 };
+}
+const NAMES = [
+  { key: 'statue', kind: 'statue', name: 'Adiyogi', count: 1, at: [[0, 24, 8, 34]], note: 'Shiva as the first yogi: 112 feet of steel plate, for the 112 ways to liberation of the yogic tradition.' },
+  { key: 'shrine', kind: 'pavilion', name: 'Yogeshwara shrine', count: 1, at: [[0, 4, 39, 18]], note: 'A low hall of stone posts under a terracotta roof, before the statue.' },
+  { key: 'linga', kind: 'murti', name: 'Yogeshwara linga', count: 1, at: [[0, 2, 39, 8]], note: 'Consecrated for the statue; visitors pour water over it and offer neem leaves.' },
+  { key: 'steps', kind: 'steps', name: 'Steps', count: 1, at: [[-24, 1, 28, 18]], note: 'Long shallow steps across the whole front, where visitors sit.' },
+  { key: 'platform', kind: 'plinth', name: 'Platform', count: 1, at: [[33, 2, 0, 26]], note: 'Pale stone laid round the statue, wide enough to walk about it.' },
+  { key: 'tridents', kind: 'trishul', name: 'Tridents', count: 1, at: [[-40, 3, 0, 10]], note: 'Visitors tie a black cloth to one of them with a wish.' },
+  { key: 'forecourt', kind: 'court', name: 'Forecourt', count: 1, at: [[30, 0.2, 80, 40]], note: 'Open paving where crowds gather, most of all on the night of Mahashivratri.' },
+];
 const VIEWS = [
-  { id: 'eye', name: 'From the ground', pos: [6, 1.7, 52], target: [0, 20, 0], fov: 52 },
-  { id: 'face', name: 'Face', box: [-9, 10, 0, 9, 30, 11], az: 10, el: 0 },
-  { id: 'profile', name: 'Profile', box: [-22, 2, -16, 22, 37, 11], az: 80, el: 4 },
-  { id: 'trishul', name: 'Trident', part: 'trishul', az: -20, el: 4 },
+  { id: 'eye', name: 'From the ground', pos: [13, 1.7, 84], target: [0, 14, 0], fov: 50 },
+  { id: 'face', name: 'Face', pos: [5, 24, 36], target: [0, 25, 0], fov: 38 },
+  { id: 'profile', name: 'Profile', pos: [78, 9, 20], target: [0, 17, -2], fov: 40 },
+  { id: 'shrine', name: 'The shrine', pos: [-12, 1.8, 57], target: [2, 6, 32], fov: 55 },
+  { id: 'hair', name: 'The hair behind', pos: [-30, 12, -66], target: [0, 17, 0], fov: 42 },
+  { id: 'air', name: 'From the air', pos: [92, 62, 112], target: [0, 8, -14], fov: 48 },
 ];

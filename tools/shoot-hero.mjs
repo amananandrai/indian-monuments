@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const out = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../assets/hero');
-const HOUR = { 'mumbai-airport-t2': 8.6, 'la-martiniere-lucknow': 8.7, 'chittorgarh-fort': 15.8, 'kumbhalgarh-fort': 8.6, 'konark-sun-temple': 7.4, 'taj-mahal': 8, 'red-fort': 16, 'meenakshi-temple': 9.3, 'victoria-memorial': 16.5, 'vittala-temple-hampi': 8.2, 'virupaksha-temple-hampi': 8.6, 'lepakshi-temple': 8.8, 'pattadakal-temples': 8.6, 'lingaraja-temple': 7.9, 'trimbakeshwar-temple': 8, 'kashi-vishwanath-temple': 8.2, 'dwarkadhish-temple': 15.6, 'bhimashankar-temple': 8.4, 'nageshwar-temple': 9.2, 'gateway-of-india': 16.3, 'india-gate': 16.4, 'charminar': 9, 'sanchi-stupa': 8.6, 'ram-mandir': 8.8 };
+const HOUR = { 'adiyogi': 8.4, 'mumbai-airport-t2': 8.6, 'la-martiniere-lucknow': 8.7, 'chittorgarh-fort': 15.8, 'kumbhalgarh-fort': 8.6, 'konark-sun-temple': 7.4, 'taj-mahal': 8, 'red-fort': 16, 'meenakshi-temple': 9.3, 'victoria-memorial': 16.5, 'vittala-temple-hampi': 8.2, 'virupaksha-temple-hampi': 8.6, 'lepakshi-temple': 8.8, 'pattadakal-temples': 8.6, 'lingaraja-temple': 7.9, 'trimbakeshwar-temple': 8, 'kashi-vishwanath-temple': 8.2, 'dwarkadhish-temple': 15.6, 'bhimashankar-temple': 8.4, 'nageshwar-temple': 9.2, 'gateway-of-india': 16.3, 'india-gate': 16.4, 'charminar': 9, 'sanchi-stupa': 8.6, 'ram-mandir': 8.8 };
 const p = await openPage({ gl: true });
 const all = await p.run(`return (await import('/js/data.js')).MONUMENTS.map((m) => m.id);`), ids = process.argv.slice(2).length ? process.argv.slice(2) : all;
 fs.mkdirSync(out, { recursive: true });

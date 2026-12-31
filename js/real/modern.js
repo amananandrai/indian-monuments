@@ -55,6 +55,10 @@ export function modernMaterials() {
     asphalt: make('asphalt', { roughness: 0.93, envMapIntensity: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -16 }, '', `
   float big = rF(p * 0.06), g = rN(p * 14.0), med = rF(p * 0.5); g = mix(0.5, g, 1.0 - smoothstep(0.02, 0.12, px));
   diffuseColor.rgb = vT * (0.82 + 0.3 * big + 0.16 * (med - 0.5) + 0.3 * (g - 0.5));`),
+    // Paving of sawn granite, 1.8 m by 0.9 m, scuffed and dusty.
+    flags: make('flags', { roughness: 0.86, envMapIntensity: 0.8, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8 }, '', `
+  vec2 s = vec2(1.8, 0.9), q = p.xz / s; q.x += 0.5 * mod(floor(q.y), 2.0); vec2 f = (0.5 - abs(fract(q) - 0.5)) * s; float e = min(f.x, f.y), jt = (1.0 - smoothstep(0.006, 0.018 + px, e)) * (1.0 - smoothstep(0.08, 0.5, px)), k = mix(0.5, rH(vec3(floor(q), 6.0)), 1.0 - smoothstep(0.4, 1.8, px)), sp = mix(0.5, rN(p * 40.0), 1.0 - smoothstep(0.006, 0.04, px)), dust = smoothstep(0.4, 0.75, rF(vec3(p.xz * 0.09, 2.0)));
+  diffuseColor.rgb = mix(vT * (0.82 + 0.24 * k) * (0.92 + 0.16 * sp), vec3(0.4, 0.3, 0.21), dust * 0.3) * (1.0 - 0.45 * jt);`),
     // A polished floor of large tiles.
     floor: make('floor', { roughness: 0.3, envMapIntensity: 0.55 }, '', `
   vec2 q = p.xz / vec2(1.2, 1.2), f = abs(fract(q) - 0.5) * 1.2; float jt = (1.0 - smoothstep(0.004, 0.012 + px, 0.6 - max(f.x, f.y))) * (1.0 - smoothstep(0.05, 0.3, px)), k = mix(0.5, rH(vec3(floor(q), 2.0)), 1.0 - smoothstep(0.2, 1.0, px)), sp = mix(0.5, rN(p * 60.0), 1.0 - smoothstep(0.004, 0.03, px)); float band = step(0.86, fract(p.x / 17.0 + 0.43));
